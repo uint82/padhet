@@ -1,7 +1,10 @@
 mod cli;
+mod corpus;
+mod download;
 mod format;
 mod manifest;
 mod sha256;
+mod zip;
 
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
@@ -26,7 +29,21 @@ fn run() -> Result<(), AppError> {
             Ok(())
         }
         cli::Command::CorpusList => list_corpora(&workspace_root()),
+        cli::Command::CorpusFetch { names } => fetch_corpora(&workspace_root(), &names),
+        cli::Command::CorpusVerify { names } => verify_corpora(&workspace_root(), &names),
     }
+}
+
+fn fetch_corpora(root: &Path, names: &[String]) -> Result<(), AppError> {
+    let manifest = Manifest::load(&root.join(manifest::MANIFEST_PATH))?;
+    corpus::fetch(root, &manifest, names)?;
+    Ok(())
+}
+
+fn verify_corpora(root: &Path, names: &[String]) -> Result<(), AppError> {
+    let manifest = Manifest::load(&root.join(manifest::MANIFEST_PATH))?;
+    corpus::verify(root, &manifest, names)?;
+    Ok(())
 }
 
 fn list_corpora(root: &Path) -> Result<(), AppError> {
@@ -67,13 +84,15 @@ enum AppError {
     Usage(#[from] cli::UsageError),
     #[error(transparent)]
     Manifest(#[from] manifest::ManifestError),
+    #[error(transparent)]
+    Corpus(#[from] corpus::CorpusError),
 }
 
 impl AppError {
     fn exit_code(&self) -> u8 {
         match self {
             Self::Usage(_) => 2,
-            Self::Manifest(_) => 1,
+            Self::Manifest(_) | Self::Corpus(_) => 1,
         }
     }
 }

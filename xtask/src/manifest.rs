@@ -33,8 +33,6 @@ pub struct Corpus {
 #[derive(Debug, Deserialize)]
 pub struct Archive {
     pub url: String,
-    // TODO: remove the allow once fetch verifies this hash.
-    #[allow(dead_code)]
     pub sha256: Sha256,
     pub size: u64,
 }
@@ -43,8 +41,6 @@ pub struct Archive {
 pub struct File {
     pub path: String,
     pub url: String,
-    // TODO: remove the allow once fetch verifies this hash.
-    #[allow(dead_code)]
     pub sha256: Sha256,
     pub size: u64,
 }
