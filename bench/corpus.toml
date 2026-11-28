@@ -1,0 +1,91 @@
+version = 1
+
+[[corpus]]
+name = "calgary"
+description = "Calgary Corpus of small text and binary files"
+license = "Unknown; downloaded from the source, not redistributed"
+archive = { url = "https://mattmahoney.net/dc/calgary.zip", sha256 = "89e1a01703d24172787330275fb9f738cad356e02f806b98e3d12a4efbf2f8b9", size = 1020495 }
+
+[[corpus]]
+name = "canterbury"
+description = "Canterbury Corpus of small text and binary files"
+license = "Unknown; downloaded from the source, not redistributed"
+archive = { url = "https://corpus.canterbury.ac.nz/resources/cantrbry.zip", sha256 = "c44b686dfc137e74aba4db0540e5d6568cb09e270ba8f8411d2f9df24f39a1a6", size = 733976 }
+
+[[corpus]]
+name = "enwik8"
+description = "First 100 MB of the English Wikipedia XML dump"
+license = "CC BY-SA 3.0"
+archive = { url = "https://mattmahoney.net/dc/enwik8.zip", sha256 = "547994d9980ebed1288380d652999f38a14fe291a6247c157c3d33d4932534bc", size = 36445475 }
+
+[[corpus]]
+name = "silesia"
+description = "Silesia Corpus of mixed real-world data"
+license = "Unknown; downloaded from the source, not redistributed"
+archive = { url = "https://mattmahoney.net/dc/silesia.zip", sha256 = "7d1dd71bfecda66a0ca30d863ed031809f67ecf12717a60fe72c1cc39e28434e", size = 67633896 }
+
+[[corpus]]
+name = "apache-logs"
+description = "Apache access logs from the Elastic examples"
+license = "Apache-2.0"
+
+[[corpus.files]]
+path = "apache_logs"
+url = "https://raw.githubusercontent.com/elastic/examples/bc53b584c0f9f574d4373193334bf03541a54936/Common%20Data%20Formats/apache_logs/apache_logs"
+sha256 = "f15c31e905f86c7b4b6ab44aee74d0a2086dce89f010187d983edea7ef0364ef"
+size = 2370789
+
+[[corpus]]
+name = "json-large-file"
+description = "Large JSON document from json-iterator test data"
+license = "MIT"
+
+[[corpus.files]]
+path = "large-file.json"
+url = "https://raw.githubusercontent.com/json-iterator/test-data/0bce379832b475a6c21726ce37f971f8d849513b/large-file.json"
+sha256 = "4fc1e52c4e609febd05d75a24c84bc6957fa4d2cfb0d5fbebbac650bdc7ed8c0"
+size = 26141343
+
+[[corpus]]
+name = "rfc9110"
+description = "HTTP Semantics RFC as PDF"
+license = "IETF Trust"
+
+[[corpus.files]]
+path = "rfc9110.pdf"
+url = "https://www.rfc-editor.org/rfc/rfc9110.pdf"
+sha256 = "60b30efa1048900833d1758440247fe8ac85a3134f2327388dcb24e07d814c89"
+size = 2858365
+
+[[corpus]]
+name = "earth-apollo17"
+description = "The Earth seen from Apollo 17, JPEG"
+license = "Public domain (NASA)"
+
+[[corpus.files]]
+path = "earth.jpg"
+url = "https://upload.wikimedia.org/wikipedia/commons/9/97/The_Earth_seen_from_Apollo_17.jpg"
+sha256 = "51049ed4e34514880bfbe39d34e2dd2c56e31f55919e7f4f0b34ef1698cb9f50"
+size = 6511067
+
+[[corpus]]
+name = "rust-iterator"
+description = "Rust core iterator trait source"
+license = "MIT OR Apache-2.0"
+
+[[corpus.files]]
+path = "iterator.rs"
+url = "https://raw.githubusercontent.com/rust-lang/rust/a9ed451a901a163eb1872899a7b8ebabbd6b6ba7/library/core/src/iter/traits/iterator.rs"
+sha256 = "3133c1c06e4c36ee1267098b84aecc80563743f334f733a71b90d05f69a7121f"
+size = 146585
+
+[[corpus]]
+name = "tokio-crate"
+description = "Compressed tokio crate archive"
+license = "MIT"
+
+[[corpus.files]]
+path = "tokio-1.48.0.crate"
+url = "https://static.crates.io/crates/tokio/tokio-1.48.0.crate"
+sha256 = "ff360e02eab121e0bc37a2d3b4d4dc622e6eda3a8e5253d5435ecf5bd4c68408"
+size = 843434

@@ -1,5 +1,5 @@
 [workspace]
-members = ["crates/padhet-cli", "crates/padhet-core"]
+members = ["crates/padhet-cli", "crates/padhet-core", "xtask"]
 resolver = "3"
 
 [workspace.package]

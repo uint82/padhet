@@ -1,0 +1,13 @@
+[package]
+name = "xtask"
+description = "Development automation for Padhet"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+repository.workspace = true
+publish = false
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+thiserror = "2"
+toml = "0.8"
