@@ -4,7 +4,7 @@ Padhet is an open source, cross-platform command line archiver and Rust
 library. It ships its own container format, `.pdh`, designed for strong
 compression, safe extraction, and long term archival.
 
-Status: pre-alpha, design phase. No code yet.
+Status: pre-alpha, design phase. The codec and CLI are not implemented yet.
 
 ## Why another archiver
 
@@ -50,7 +50,23 @@ These commands are planned, not implemented.
 
 ## Building
 
-No code yet. Build instructions will land with the first crate.
+Requires Rust 1.85 or newer.
+
+```sh
+cargo build
+cargo test
+```
+
+The workspace contains the `padhet-core` and `padhet-cli` crates plus `xtask`,
+the development task runner. Fetch the benchmark corpus and run the reference
+tools with:
+
+```sh
+cargo xtask corpus fetch
+cargo xtask bench
+```
+
+See [bench/README.md](bench/README.md) for details.
 
 ## TODO
 
@@ -67,7 +83,7 @@ status.
 - [x] Contribution guide
 - [x] CI pipeline
 - [x] Cargo workspace scaffolding
-- [ ] Benchmark harness and corpus manifest
+- [x] Benchmark harness and corpus manifest
 
 ### Phase 1: core codec
 
