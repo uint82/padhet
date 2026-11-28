@@ -65,7 +65,7 @@ status.
 - [x] CLI design
 - [x] Testing strategy
 - [x] Contribution guide
-- [ ] CI pipeline
+- [x] CI pipeline
 - [x] Cargo workspace scaffolding
 - [ ] Benchmark harness and corpus manifest
 
