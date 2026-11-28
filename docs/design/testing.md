@@ -203,7 +203,7 @@ Rules:
 
 ## 6. Differential testing
 
-A simple, slow reference decoder lives in `reingkas-core` behind a feature
+A simple, slow reference decoder lives in `padhet-core` behind a feature
 flag. Property tests decode every generated archive with both decoders and
 compare output. This catches optimizations that diverge from the spec.
 
