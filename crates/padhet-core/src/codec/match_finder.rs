@@ -4,7 +4,7 @@
 //! exactly once, in increasing order. The finder keeps a chain of earlier
 //! positions with the same four byte hash and walks it closest first.
 
-const MIN_MATCH_LEN: u32 = 4;
+pub(crate) const MIN_MATCH_LEN: u32 = 4;
 const MAX_MATCH_LEN: u32 = 273;
 const HASH_BYTES: usize = MIN_MATCH_LEN as usize;
 const WORD_BYTES: usize = 8;
