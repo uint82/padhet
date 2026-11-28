@@ -66,7 +66,7 @@ status.
 - [x] Testing strategy
 - [x] Contribution guide
 - [ ] CI pipeline
-- [ ] Cargo workspace scaffolding
+- [x] Cargo workspace scaffolding
 - [ ] Benchmark harness and corpus manifest
 
 ### Phase 1: core codec
