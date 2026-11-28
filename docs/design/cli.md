@@ -1,0 +1,153 @@
+# CLI specification
+
+Status: draft
+Last updated: 2026-11-28
+
+Binary name: `rgk`.
+
+## 1. Principles
+
+- Safe by default. Never overwrite, never follow unsafe links, never write
+  outside the target directory.
+- Scriptable. Stable exit codes, machine readable output, no interactive
+  prompts unless a terminal is attached.
+- Predictable. One command does one thing. No hidden behavior based on file
+  extensions.
+- Quiet. Progress goes to stderr. Results and listings go to stdout.
+
+## 2. Commands
+
+| Command | Alias | Purpose |
+| --- | --- | --- |
+| `rgk create <archive> <paths...>` | `c`, `a` | create a new archive |
+| `rgk extract <archive> [paths...]` | `x` | extract entries |
+| `rgk list <archive>` | `l` | list entries |
+| `rgk test <archive>` | `t` | verify archive integrity |
+| `rgk info <archive>` | | show archive header and statistics |
+| `rgk append <archive> <paths...>` | | add entries to an existing archive |
+| `rgk bench` | | hidden, development only |
+
+Version 1 commands: create, extract, list, test, info. Append is the first
+post 1.0 feature.
+
+## 3. Examples
+
+```sh
+rgk create backup.rgk ~/projects
+rgk create -o src.rgk --mode max src/
+rgk extract backup.rgk
+rgk extract backup.rgk -C /tmp/out --include '*.rs'
+rgk list backup.rgk --json
+rgk test backup.rgk
+```
+
+## 4. Common options
+
+| Option | Meaning |
+| --- | --- |
+| `-v`, `--verbose` | more detail on stderr |
+| `-q`, `--quiet` | errors only |
+| `--json` | machine readable output on stdout |
+| `--no-progress` | disable progress output |
+| `--color auto\|always\|never` | color policy, default auto |
+| `-T`, `--threads <n>` | worker count, 0 means auto |
+| `--mem-limit <size>` | memory ceiling, for example `512MiB` |
+| `--password-file <path>` | read password from a file |
+| `--no-password` | fail instead of prompting when a password is required |
+
+## 5. create
+
+| Option | Meaning |
+| --- | --- |
+| `-o`, `--output <path>` | output archive, alternative to positional |
+| `--mode store\|fast\|balanced\|max` | codec mode, default balanced |
+| `-l`, `--level <1-9>` | mode specific tuning |
+| `--solid` / `--no-solid` | group small files into shared blocks |
+| `--solid-size <size>` | solid group target, default 8 MiB |
+| `--filter auto\|none\|x86\|delta` | preprocessing filter |
+| `--exclude <glob>` | skip matching paths, repeatable |
+| `--follow-symlinks` | store targets instead of links |
+| `--reproducible` | zero timestamps, sort entries |
+| `--store-paths` | store absolute paths instead of relative |
+| `--encrypt` | prompt for a password and encrypt |
+| `--max-ratio <n>` | expansion guard for extraction metadata |
+
+Defaults: balanced mode, solid enabled, filters auto, symlinks stored as
+links, paths relative to the current directory or the common parent.
+
+## 6. extract
+
+| Option | Meaning |
+| --- | --- |
+| `-C`, `--directory <path>` | extraction root, default current directory |
+| `--overwrite never\|always\|ask` | default never |
+| `--preserve all\|mode\|none` | default all on Unix, mode on Windows |
+| `--strip-components <n>` | drop leading path components |
+| `--include <glob>` / `--exclude <glob>` | selection |
+| `--stdout` | write a single entry to stdout |
+| `--safe-links` | reject links escaping the root, default on |
+| `--allow-devices` | extract device nodes, off by default |
+| `--max-ratio <n>` | per entry expansion guard, default 1000 |
+
+Extraction refuses absolute paths, `..` components, and links that resolve
+outside the root. Existing files are skipped with a warning unless
+`--overwrite` is set. Partial extraction cleans up incomplete files.
+
+## 7. list
+
+Columns: mode, size, modified time, path. `--long` adds uid, gid, CRC, and
+method. `--json` emits one object per entry with stable field names and a
+schema version.
+
+## 8. test
+
+Reads every block, verifies AEAD tags and CRC32C, and reports the first
+failure with block and entry context. Exit code 3 on integrity failure.
+
+## 9. Exit codes
+
+| Code | Meaning |
+| --- | --- |
+| 0 | success |
+| 1 | general error |
+| 2 | usage error |
+| 3 | integrity failure |
+| 4 | password or key error |
+| 5 | I/O error |
+| 6 | unsupported format or feature |
+| 7 | safety limit exceeded |
+
+## 10. Password handling
+
+- Prompt on the controlling terminal, with no echo.
+- Never accept a password as a command line argument, since it leaks through
+  the process list.
+- `--password-file` reads the first line and strips the trailing newline.
+- No password in environment variables.
+- Wrong password and tampered header both report code 4, with distinct
+  messages.
+
+## 11. Output
+
+Human output is stable enough to read but not to parse. `--json` is the
+contract for automation: one JSON object per line, documented fields, and a
+`schema` version. Progress is written to stderr only, never mixed with
+stdout data.
+
+## 12. Compatibility
+
+- Command names and flags are stable within a major version.
+- Deprecated flags warn for one minor release before removal.
+- JSON field names are stable; new fields may be added.
+- Exit codes are stable.
+- `rgk --version` prints both the crate version and the supported format
+  version.
+
+## 13. Open questions
+
+- Should `create` default to the current directory or require an explicit
+  path list?
+- Should `append` be in 1.0 after all, given that it is just new blocks and a
+  new index?
+- Is a `rgk repair` command worth having before the recovery record exists?
+- Should size arguments accept decimal units or binary units by default?
