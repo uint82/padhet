@@ -3,9 +3,9 @@
 version = 4
 
 [[package]]
-name = "reingkas-cli"
+name = "padhet-cli"
 version = "0.1.0"
 
 [[package]]
-name = "reingkas-core"
+name = "padhet-core"
 version = "0.1.0"

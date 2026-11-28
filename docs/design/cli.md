@@ -3,7 +3,7 @@
 Status: draft
 Last updated: 2026-11-28
 
-Binary name: `rgk`.
+Binary name: `pdh`.
 
 ## 1. Principles
 
@@ -19,13 +19,13 @@ Binary name: `rgk`.
 
 | Command | Alias | Purpose |
 | --- | --- | --- |
-| `rgk create <archive> <paths...>` | `c`, `a` | create a new archive |
-| `rgk extract <archive> [paths...]` | `x` | extract entries |
-| `rgk list <archive>` | `l` | list entries |
-| `rgk test <archive>` | `t` | verify archive integrity |
-| `rgk info <archive>` | | show archive header and statistics |
-| `rgk append <archive> <paths...>` | | add entries to an existing archive |
-| `rgk bench` | | hidden, development only |
+| `pdh create <archive> <paths...>` | `c`, `a` | create a new archive |
+| `pdh extract <archive> [paths...]` | `x` | extract entries |
+| `pdh list <archive>` | `l` | list entries |
+| `pdh test <archive>` | `t` | verify archive integrity |
+| `pdh info <archive>` | | show archive header and statistics |
+| `pdh append <archive> <paths...>` | | add entries to an existing archive |
+| `pdh bench` | | hidden, development only |
 
 Version 1 commands: create, extract, list, test, info. Append is the first
 post 1.0 feature.
@@ -33,12 +33,12 @@ post 1.0 feature.
 ## 3. Examples
 
 ```sh
-rgk create backup.rgk ~/projects
-rgk create -o src.rgk --mode max src/
-rgk extract backup.rgk
-rgk extract backup.rgk -C /tmp/out --include '*.rs'
-rgk list backup.rgk --json
-rgk test backup.rgk
+pdh create backup.pdh ~/projects
+pdh create -o src.pdh --mode max src/
+pdh extract backup.pdh
+pdh extract backup.pdh -C /tmp/out --include '*.rs'
+pdh list backup.pdh --json
+pdh test backup.pdh
 ```
 
 ## 4. Common options
@@ -140,7 +140,7 @@ stdout data.
 - Deprecated flags warn for one minor release before removal.
 - JSON field names are stable; new fields may be added.
 - Exit codes are stable.
-- `rgk --version` prints both the crate version and the supported format
+- `pdh --version` prints both the crate version and the supported format
   version.
 
 ## 13. Open questions
@@ -149,5 +149,5 @@ stdout data.
   path list?
 - Should `append` be in 1.0 after all, given that it is just new blocks and a
   new index?
-- Is a `rgk repair` command worth having before the recovery record exists?
+- Is a `pdh repair` command worth having before the recovery record exists?
 - Should size arguments accept decimal units or binary units by default?

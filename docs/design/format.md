@@ -1,9 +1,9 @@
-# The .rgk container format
+# The .pdh container format
 
 Status: draft, format version 0.1
 Last updated: 2026-11-28
 
-This document is the normative reference for the `.rgk` container. A third
+This document is the normative reference for the `.pdh` container. A third
 party must be able to write a compatible reader from this document alone.
 
 ## 1. Design principles
@@ -58,7 +58,7 @@ The preamble is always plaintext. The archive header is plaintext unless the
 
 | Offset | Size | Field | Value |
 | --- | --- | --- | --- |
-| 0 | 8 | magic | `52 47 4B 89 0D 0A 1A 0A` (`RGK` plus binary marker) |
+| 0 | 8 | magic | `50 44 48 89 0D 0A 1A 0A` (`PDH` plus binary marker) |
 | 8 | 2 | format_major | 0 |
 | 10 | 2 | format_minor | 1 |
 | 12 | 8 | flags | feature bits, see below |
@@ -155,7 +155,7 @@ Index header:
 
 | Size | Field | Notes |
 | --- | --- | --- |
-| 4 | magic | `RGKI` |
+| 4 | magic | `PDHI` |
 | 2 | index_version | 0 |
 | 2 | flags | bit 0 = has manifest |
 | 8 | entry_count | number of entry records |
@@ -210,7 +210,7 @@ are not NUL terminated. Duplicate strings may be shared.
 | 8 | entry_count | duplicate for fast validation |
 | 4 | index_crc32c | CRC32C of stored index bytes |
 | 4 | footer_crc32c | CRC32C of the first 28 footer bytes |
-| 8 | magic | `52 47 4B 89 0D 0A 1A 0A` |
+| 8 | magic | `50 44 48 89 0D 0A 1A 0A` |
 
 A reader may locate the footer from the end of the file. If the footer is
 missing or corrupt, a reader may fall back to sequential scanning of blocks
@@ -250,7 +250,7 @@ sparse files writes zeros.
 - Index nonce: `nonce_prefix || 0xFFFFFFFFFFFFFFFF`.
 - AAD: the preamble for the header, the block header without the auth tag
   for blocks, and the index header for the index.
-- Key check: first 16 bytes of `SHA-256(key || "reingkas key check v1")`.
+- Key check: first 16 bytes of `SHA-256(key || "padhet key check v1")`.
 
 The nonce prefix is random per archive. A counter never repeats for a key.
 A writer must refuse to reuse a prefix. Password change requires re-encrypting

@@ -1,4 +1,4 @@
-# Contributing to Reingkas
+# Contributing to Padhet
 
 Thanks for helping. This project values small, focused, well tested changes
 over large ones. A reviewer should be able to read a whole pull request in
@@ -62,7 +62,7 @@ Common scopes:
 | Scope | Area |
 | --- | --- |
 | codec | compression and entropy coding |
-| format | `.rgk` container and metadata |
+| format | `.pdh` container and metadata |
 | cli | command line interface |
 | core | shared library plumbing |
 | crypto | encryption and key derivation |
@@ -159,7 +159,7 @@ A change is done when it is merged, not when it is written. That means:
 
 ## Format and API stability
 
-- The `.rgk` format version is independent from the crate version.
+- The `.pdh` format version is independent from the crate version.
 - Before 1.0, the format may change, but every change needs a spec update,
   a golden fixture update, and a note in the changelog.
 - After 1.0, breaking format changes require a new major format version and a

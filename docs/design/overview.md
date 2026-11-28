@@ -1,4 +1,4 @@
-# Reingkas design overview
+# Padhet design overview
 
 Status: draft
 Last updated: 2026-11-28
@@ -10,8 +10,8 @@ but proprietary. 7z is strong but its format, metadata model, and CLI feel
 dated. None of them combine strong ratio, a safe modern format, a clean
 library, and a scriptable CLI in one open source tool.
 
-Reingkas is a CLI archiver and Rust library with a new container format,
-`.rgk`. It competes on ratio against ZIP and RAR5, on safety against every
+Padhet is a CLI archiver and Rust library with a new container format,
+`.pdh`. It competes on ratio against ZIP and RAR5, on safety against every
 archive parser that has ever been exploited, and on simplicity against
 formats that accumulated thirty years of flags.
 
@@ -60,12 +60,12 @@ Cargo workspace:
 
 | Crate | Responsibility |
 | --- | --- |
-| `reingkas-core` | format, codec, filters, crypto, metadata, safety limits |
-| `reingkas-cli` | `rgk` binary, argument parsing, progress, exit codes |
-| `reingkas-capi` | C ABI bindings, after 1.0 |
+| `padhet-core` | format, codec, filters, crypto, metadata, safety limits |
+| `padhet-cli` | `pdh` binary, argument parsing, progress, exit codes |
+| `padhet-capi` | C ABI bindings, after 1.0 |
 | `xtask` | benchmarks, corpus download, release checks |
 
-`reingkas-core` has no CLI or terminal dependencies. Its modules:
+`padhet-core` has no CLI or terminal dependencies. Its modules:
 
 | Module | Responsibility |
 | --- | --- |
@@ -104,7 +104,7 @@ Four modes share one block format: store, fast, balanced, max. See
 
 ## 8. CLI
 
-Binary name `rgk`. Commands: create, extract, list, test, info, append, and a
+Binary name `pdh`. Commands: create, extract, list, test, info, append, and a
 hidden bench command for development. See [cli.md](cli.md). Safety defaults:
 
 - never overwrite without an explicit flag
@@ -138,7 +138,7 @@ change.
 
 ### M2 Container
 
-- reader and writer for `.rgk`, streaming, index, random access, metadata
+- reader and writer for `.pdh`, streaming, index, random access, metadata
 - Acceptance: metadata round trip on all three platforms; truncated archives
   fail with typed errors, never panics.
 

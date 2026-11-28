@@ -1,7 +1,7 @@
-# Reingkas
+# Padhet
 
-Reingkas is an open source, cross-platform command line archiver and Rust
-library. It ships its own container format, `.rgk`, designed for strong
+Padhet is an open source, cross-platform command line archiver and Rust
+library. It ships its own container format, `.pdh`, designed for strong
 compression, safe extraction, and long term archival.
 
 Status: pre-alpha, design phase. No code yet.
@@ -10,7 +10,7 @@ Status: pre-alpha, design phase. No code yet.
 
 ZIP is everywhere, but its compression core (deflate) is from 1993. RAR is
 strong but proprietary. 7z is good but its format and UX show their age.
-Reingkas aims for a modern format with:
+Padhet aims for a modern format with:
 
 - ratio that beats ZIP on every compressible input
 - ratio competitive with, and often better than, RAR5 at max mode
@@ -32,10 +32,10 @@ Reingkas aims for a modern format with:
 ## Planned CLI
 
 ```text
-rgk create archive.rgk dir/ file.txt
-rgk extract archive.rgk
-rgk list archive.rgk
-rgk test archive.rgk
+pdh create archive.pdh dir/ file.txt
+pdh extract archive.pdh
+pdh list archive.pdh
+pdh test archive.pdh
 ```
 
 These commands are planned, not implemented.
@@ -80,8 +80,8 @@ status.
 
 ### Phase 2: container
 
-- [ ] `.rgk` writer
-- [ ] `.rgk` reader with streaming
+- [ ] `.pdh` writer
+- [ ] `.pdh` reader with streaming
 - [ ] Entry index and random access
 - [ ] Metadata: permissions, timestamps, symlinks, hardlinks
 - [ ] Path safety and resource limits

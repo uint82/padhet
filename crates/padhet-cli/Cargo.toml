@@ -1,13 +1,13 @@
 [package]
-name = "reingkas-cli"
-description = "Command line interface for the .rgk archive format"
+name = "padhet-cli"
+description = "Command line interface for the .pdh archive format"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 repository.workspace = true
 
 [[bin]]
-name = "rgk"
+name = "pdh"
 path = "src/main.rs"
 
 [dependencies]

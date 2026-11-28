@@ -1,6 +1,6 @@
 [package]
-name = "reingkas-core"
-description = "Compression and archive primitives for the .rgk format"
+name = "padhet-core"
+description = "Compression and archive primitives for the .pdh format"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
