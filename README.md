@@ -87,7 +87,7 @@ status.
 
 ### Phase 1: core codec
 
-- [ ] Range coder with unit tests
+- [x] Range coder with unit tests
 - [ ] LZ77 match finder (hash chains)
 - [ ] Optimal parser
 - [ ] Store and fast modes
