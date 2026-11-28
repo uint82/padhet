@@ -1,9 +1,12 @@
+mod bench;
 mod cli;
 mod corpus;
 mod download;
 mod format;
 mod manifest;
+mod report;
 mod sha256;
+mod tool;
 mod zip;
 
 use std::path::{Path, PathBuf};
@@ -31,7 +34,33 @@ fn run() -> Result<(), AppError> {
         cli::Command::CorpusList => list_corpora(&workspace_root()),
         cli::Command::CorpusFetch { names } => fetch_corpora(&workspace_root(), &names),
         cli::Command::CorpusVerify { names } => verify_corpora(&workspace_root(), &names),
+        cli::Command::Bench {
+            corpora,
+            tools,
+            runs,
+            warmup,
+            json,
+        } => run_bench(
+            &workspace_root(),
+            &bench::Options {
+                corpora,
+                tools,
+                runs,
+                warmup,
+            },
+            json.as_deref(),
+        ),
     }
+}
+
+fn run_bench(root: &Path, options: &bench::Options, json: Option<&Path>) -> Result<(), AppError> {
+    let manifest = Manifest::load(&root.join(manifest::MANIFEST_PATH))?;
+    let report = bench::run(root, &manifest, options)?;
+    print!("{report}");
+    if let Some(path) = json {
+        report.write_json(path)?;
+    }
+    Ok(())
 }
 
 fn fetch_corpora(root: &Path, names: &[String]) -> Result<(), AppError> {
@@ -86,13 +115,17 @@ enum AppError {
     Manifest(#[from] manifest::ManifestError),
     #[error(transparent)]
     Corpus(#[from] corpus::CorpusError),
+    #[error(transparent)]
+    Bench(#[from] bench::BenchError),
+    #[error(transparent)]
+    Report(#[from] report::ReportError),
 }
 
 impl AppError {
     fn exit_code(&self) -> u8 {
         match self {
             Self::Usage(_) => 2,
-            Self::Manifest(_) | Self::Corpus(_) => 1,
+            Self::Manifest(_) | Self::Corpus(_) | Self::Bench(_) | Self::Report(_) => 1,
         }
     }
 }

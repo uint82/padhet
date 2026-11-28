@@ -9,7 +9,7 @@ use crate::manifest::{Archive, Corpus, Manifest, ManifestError};
 use crate::sha256::{Sha256, Sha256Writer};
 use crate::zip::{self, ExtractError};
 
-const CORPUS_DIR: &str = "bench/corpus";
+pub const CORPUS_DIR: &str = "bench/corpus";
 const CACHE_DIR: &str = ".cache";
 const STATE_DIR: &str = ".state";
 const TEMP_DIR: &str = ".tmp";

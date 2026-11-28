@@ -1,3 +1,5 @@
+use std::path::PathBuf;
+
 use thiserror::Error;
 
 pub const USAGE: &str = "\
@@ -5,15 +7,30 @@ Usage:
   cargo xtask corpus list
   cargo xtask corpus fetch [--corpus NAME]...
   cargo xtask corpus verify [--corpus NAME]...
+  cargo xtask bench [--corpus NAME]... [--tool NAME]... [--runs N] [--warmup N] [--json PATH]
   cargo xtask --help
 ";
+
+const DEFAULT_RUNS: u32 = 3;
+const DEFAULT_WARMUP: u32 = 1;
 
 #[derive(Debug, PartialEq, Eq)]
 pub enum Command {
     Help,
     CorpusList,
-    CorpusFetch { names: Vec<String> },
-    CorpusVerify { names: Vec<String> },
+    CorpusFetch {
+        names: Vec<String>,
+    },
+    CorpusVerify {
+        names: Vec<String>,
+    },
+    Bench {
+        corpora: Vec<String>,
+        tools: Vec<String>,
+        runs: u32,
+        warmup: u32,
+        json: Option<PathBuf>,
+    },
 }
 
 #[derive(Debug, Error, PartialEq, Eq)]
@@ -28,6 +45,8 @@ pub enum UsageError {
     UnexpectedArgument(String),
     #[error("missing value for `{0}`")]
     MissingValue(&'static str),
+    #[error("invalid value `{value}` for `{flag}`")]
+    InvalidValue { flag: &'static str, value: String },
 }
 
 pub fn parse(args: impl IntoIterator<Item = String>) -> Result<Command, UsageError> {
@@ -36,6 +55,7 @@ pub fn parse(args: impl IntoIterator<Item = String>) -> Result<Command, UsageErr
     match command.as_str() {
         "--help" | "-h" => Ok(Command::Help),
         "corpus" => parse_corpus(args),
+        "bench" => parse_bench(args),
         other => Err(UsageError::UnknownCommand(other.to_owned())),
     }
 }
@@ -56,6 +76,54 @@ fn parse_corpus(mut args: impl Iterator<Item = String>) -> Result<Command, Usage
         "--help" | "-h" => Ok(Command::Help),
         other => Err(UsageError::UnknownCommand(format!("corpus {other}"))),
     }
+}
+
+fn parse_bench(mut args: impl Iterator<Item = String>) -> Result<Command, UsageError> {
+    let mut corpora = Vec::new();
+    let mut tools = Vec::new();
+    let mut runs = DEFAULT_RUNS;
+    let mut warmup = DEFAULT_WARMUP;
+    let mut json = None;
+
+    while let Some(argument) = args.next() {
+        match argument.as_str() {
+            "--help" | "-h" => return Ok(Command::Help),
+            "--corpus" => corpora.push(args.next().ok_or(UsageError::MissingValue("--corpus"))?),
+            "--tool" => tools.push(args.next().ok_or(UsageError::MissingValue("--tool"))?),
+            "--runs" => runs = parse_count(&mut args, "--runs", 1)?,
+            "--warmup" => warmup = parse_count(&mut args, "--warmup", 0)?,
+            "--json" => {
+                json = Some(PathBuf::from(
+                    args.next().ok_or(UsageError::MissingValue("--json"))?,
+                ));
+            }
+            other => return Err(UsageError::UnexpectedArgument(other.to_owned())),
+        }
+    }
+
+    Ok(Command::Bench {
+        corpora,
+        tools,
+        runs,
+        warmup,
+        json,
+    })
+}
+
+fn parse_count(
+    args: &mut impl Iterator<Item = String>,
+    flag: &'static str,
+    minimum: u32,
+) -> Result<u32, UsageError> {
+    let value = args.next().ok_or(UsageError::MissingValue(flag))?;
+    let count = value.parse::<u32>().map_err(|_| UsageError::InvalidValue {
+        flag,
+        value: value.clone(),
+    })?;
+    if count < minimum {
+        return Err(UsageError::InvalidValue { flag, value });
+    }
+    Ok(count)
 }
 
 fn parse_names(mut args: impl Iterator<Item = String>) -> Result<Vec<String>, UsageError> {
@@ -80,103 +148,4 @@ fn reject_extra(mut args: impl Iterator<Item = String>) -> Result<(), UsageError
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn parse_args(args: &[&str]) -> Result<Command, UsageError> {
-        parse(args.iter().map(|arg| (*arg).to_owned()))
-    }
-
-    #[test]
-    fn help_is_a_command() {
-        assert_eq!(parse_args(&["--help"]), Ok(Command::Help));
-    }
-
-    #[test]
-    fn short_help_is_a_command() {
-        assert_eq!(parse_args(&["-h"]), Ok(Command::Help));
-    }
-
-    #[test]
-    fn corpus_list_is_a_command() {
-        assert_eq!(parse_args(&["corpus", "list"]), Ok(Command::CorpusList));
-    }
-
-    #[test]
-    fn corpus_fetch_is_a_command() {
-        assert_eq!(
-            parse_args(&["corpus", "fetch"]),
-            Ok(Command::CorpusFetch { names: vec![] })
-        );
-    }
-
-    #[test]
-    fn corpus_fetch_accepts_names() {
-        assert_eq!(
-            parse_args(&["corpus", "fetch", "--corpus", "silesia"]),
-            Ok(Command::CorpusFetch {
-                names: vec!["silesia".to_owned()]
-            })
-        );
-    }
-
-    #[test]
-    fn corpus_verify_accepts_names() {
-        assert_eq!(
-            parse_args(&["corpus", "verify", "--corpus", "silesia"]),
-            Ok(Command::CorpusVerify {
-                names: vec!["silesia".to_owned()]
-            })
-        );
-    }
-
-    #[test]
-    fn missing_corpus_value_is_an_error() {
-        assert_eq!(
-            parse_args(&["corpus", "fetch", "--corpus"]),
-            Err(UsageError::MissingValue("--corpus"))
-        );
-    }
-
-    #[test]
-    fn no_arguments_is_an_error() {
-        assert_eq!(parse_args(&[]), Err(UsageError::MissingCommand));
-    }
-
-    #[test]
-    fn unknown_command_is_an_error() {
-        assert_eq!(
-            parse_args(&["bench"]),
-            Err(UsageError::UnknownCommand("bench".to_owned()))
-        );
-    }
-
-    #[test]
-    fn missing_subcommand_is_an_error() {
-        assert_eq!(parse_args(&["corpus"]), Err(UsageError::MissingSubcommand));
-    }
-
-    #[test]
-    fn unknown_subcommand_is_an_error() {
-        assert_eq!(
-            parse_args(&["corpus", "nope"]),
-            Err(UsageError::UnknownCommand("corpus nope".to_owned()))
-        );
-    }
-
-    #[test]
-    fn extra_list_argument_is_an_error() {
-        assert_eq!(
-            parse_args(&["corpus", "list", "extra"]),
-            Err(UsageError::UnexpectedArgument("extra".to_owned()))
-        );
-    }
-
-    #[test]
-    fn unexpected_fetch_argument_is_an_error() {
-        assert_eq!(
-            parse_args(&["corpus", "fetch", "extra"]),
-            Err(UsageError::UnexpectedArgument("extra".to_owned()))
-        );
-    }
-}
+mod tests;
