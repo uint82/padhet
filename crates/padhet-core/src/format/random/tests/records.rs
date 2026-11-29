@@ -42,6 +42,24 @@ fn reads_unknown_owner_ids_as_none() {
 }
 
 #[test]
+fn reads_metadata_at_field_limits() {
+    let metadata = Metadata {
+        mode: u32::MAX,
+        uid: Some(u32::MAX - 1),
+        gid: Some(u32::MAX - 1),
+        mtime_ms: i64::MAX,
+    };
+    let bytes = archive(Codec::Store, 1024, |writer| {
+        writer
+            .add_file_with_metadata("a", b"", metadata)
+            .expect("file");
+    });
+    let reader = open(&bytes);
+
+    assert_eq!(reader.entries()[0].metadata, metadata);
+}
+
+#[test]
 fn reads_extreme_timestamps() {
     let times = [i64::MIN, -1, i64::MAX];
     let bytes = archive(Codec::Store, 1024, |writer| {

@@ -1,4 +1,5 @@
 use super::*;
+use crate::format::Metadata;
 
 #[test]
 fn reads_a_stored_file() {
@@ -58,10 +59,11 @@ fn reading_an_unknown_entry_index_fails() {
 
 #[test]
 fn reading_a_symlink_is_unsupported() {
-    let mut bytes = sample();
-    let record = record_offset(&bytes);
-    bytes[record + 4] = ENTRY_TYPE_SYMLINK;
-    refresh_index_crc(&mut bytes);
+    let bytes = archive(Codec::Store, 1024, |writer| {
+        writer
+            .add_symlink("link", "target", Metadata::default())
+            .expect("symlink");
+    });
     let mut reader = open(&bytes);
     let error = reader.read_entry(0).expect_err("error");
 

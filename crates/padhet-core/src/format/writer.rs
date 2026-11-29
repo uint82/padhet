@@ -12,6 +12,8 @@ use super::{
 use crate::Codec;
 use crate::codec::block;
 
+mod link;
+
 const FILE_MODE: u32 = 0o644;
 const DIRECTORY_MODE: u32 = 0o755;
 const FILE_METADATA: Metadata = Metadata {
@@ -94,6 +96,7 @@ impl<W: Write> Writer<W> {
             metadata,
             path,
             size: data.len() as u64,
+            link_target: None,
             extents: &extents,
         })?;
         self.write_file_data(entry_id, data)
@@ -117,6 +120,7 @@ impl<W: Write> Writer<W> {
             metadata,
             path,
             size: 0,
+            link_target: None,
             extents: &[],
         })?;
         Ok(())
@@ -232,7 +236,7 @@ impl<W: Write> Writer<W> {
     }
 }
 
-fn validate_metadata(metadata: Metadata) -> Result<(), WriteError> {
+pub(super) fn validate_metadata(metadata: Metadata) -> Result<(), WriteError> {
     for (field, id) in [("uid", metadata.uid), ("gid", metadata.gid)] {
         if id == Some(UNKNOWN_ID) {
             return Err(WriteError::InvalidMetadata(field));
@@ -241,12 +245,24 @@ fn validate_metadata(metadata: Metadata) -> Result<(), WriteError> {
     Ok(())
 }
 
-fn validate_path(path: &str) -> Result<(), WriteError> {
-    if path.is_empty() {
-        return Err(WriteError::EmptyPath);
+pub(super) fn validate_path(path: &str) -> Result<(), WriteError> {
+    validate_text(path, WriteError::EmptyPath, WriteError::PathTooLong)
+}
+
+pub(super) fn validate_link(target: &str) -> Result<(), WriteError> {
+    validate_text(target, WriteError::EmptyLink, WriteError::LinkTooLong)
+}
+
+fn validate_text(
+    value: &str,
+    empty: WriteError,
+    too_long: fn(usize) -> WriteError,
+) -> Result<(), WriteError> {
+    if value.is_empty() {
+        return Err(empty);
     }
-    if path.len() > MAX_PATH_LEN {
-        return Err(WriteError::PathTooLong(path.len()));
+    if value.len() > MAX_PATH_LEN {
+        return Err(too_long(value.len()));
     }
     Ok(())
 }

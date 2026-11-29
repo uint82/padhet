@@ -58,6 +58,31 @@ fn reads_metadata_from_the_public_writer() {
 }
 
 #[test]
+fn reads_link_targets_from_the_public_writer() {
+    let options = WriteOptions {
+        archive_id: ARCHIVE_ID,
+        created_unix_ms: 1,
+        block_size: 1024,
+        codec: Codec::Store,
+    };
+    let mut writer = Writer::new(Vec::new(), options).expect("writer");
+    writer
+        .add_symlink("sym", "target", Metadata::default())
+        .expect("symlink");
+    writer
+        .add_hardlink("hard", "sym", Metadata::default())
+        .expect("hardlink");
+    let bytes = writer.finish().expect("finish");
+    let reader = RandomAccessReader::new(Cursor::new(bytes.as_slice())).expect("reader");
+    let entries = reader.entries();
+
+    assert_eq!(entries[0].entry_type, EntryType::Symlink);
+    assert_eq!(entries[0].link_target.as_deref(), Some("target"));
+    assert_eq!(entries[1].entry_type, EntryType::Hardlink);
+    assert_eq!(entries[1].link_target.as_deref(), Some("sym"));
+}
+
+#[test]
 fn reads_entries_out_of_order() {
     let bytes = written_archive();
     let mut reader = RandomAccessReader::new(Cursor::new(bytes.as_slice())).expect("reader");

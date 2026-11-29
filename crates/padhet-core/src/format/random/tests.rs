@@ -3,7 +3,6 @@ use std::io::Cursor;
 use super::*;
 use crate::Codec;
 use crate::format::crc32c::crc32c;
-use crate::format::index::ENTRY_TYPE_SYMLINK;
 use crate::format::{FOOTER_LEN, INDEX_HEADER_LEN, MAX_PATH_LEN, WriteOptions, Writer};
 
 const ARCHIVE_ID: [u8; 16] = [0x42; 16];
@@ -96,6 +95,7 @@ fn refresh_index_crc(bytes: &mut [u8]) {
 }
 
 mod index;
+mod links;
 mod read;
 mod records;
 

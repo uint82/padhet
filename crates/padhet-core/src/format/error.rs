@@ -12,6 +12,8 @@ pub enum WriteError {
     InvalidBlockSize(u32),
     EmptyPath,
     PathTooLong(usize),
+    EmptyLink,
+    LinkTooLong(usize),
     InvalidMetadata(&'static str),
     TooLarge(&'static str),
 }
@@ -26,6 +28,10 @@ impl fmt::Display for WriteError {
             Self::EmptyPath => f.write_str("entry path is empty"),
             Self::PathTooLong(len) => {
                 write!(f, "entry path is {len} bytes, limit is {MAX_PATH_LEN}")
+            }
+            Self::EmptyLink => f.write_str("link target is empty"),
+            Self::LinkTooLong(len) => {
+                write!(f, "link target is {len} bytes, limit is {MAX_PATH_LEN}")
             }
             Self::InvalidMetadata(field) => write!(f, "invalid metadata field: {field}"),
             Self::TooLarge(what) => write!(f, "{what} exceeds the format limit"),

@@ -70,6 +70,8 @@ pub struct Entry {
     pub size: u64,
     /// Path relative to the archive root.
     pub path: String,
+    /// Target of a symbolic or hard link.
+    pub link_target: Option<String>,
     extents: Vec<Extent>,
 }
 
@@ -149,9 +151,9 @@ impl<R: Read + Seek> RandomAccessReader<R> {
 
     /// Reads the data of the entry at `index`.
     ///
-    /// Directories return an empty buffer. Symlinks, hardlinks, devices,
-    /// sockets, and FIFOs have no file data in the index yet and return
-    /// `Unsupported`.
+    /// Directories return an empty buffer. Symlinks and hardlinks expose
+    /// their target through `Entry::link_target` and return `Unsupported`
+    /// when read. Devices, sockets, and FIFOs also return `Unsupported`.
     pub fn read_entry(&mut self, index: usize) -> Result<Vec<u8>, ReadError> {
         let entry = self
             .entries

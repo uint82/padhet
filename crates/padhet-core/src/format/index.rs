@@ -24,6 +24,7 @@ pub(crate) struct EntryRecord<'a> {
     pub(crate) metadata: Metadata,
     pub(crate) path: &'a str,
     pub(crate) size: u64,
+    pub(crate) link_target: Option<&'a str>,
     pub(crate) extents: &'a [Extent],
 }
 
@@ -37,6 +38,10 @@ pub(crate) struct Index {
 impl Index {
     pub(crate) fn add(&mut self, entry: EntryRecord<'_>) -> Result<u32, WriteError> {
         let (path_off, path_len) = self.append_string(entry.path)?;
+        let (link_off, link_len) = match entry.link_target {
+            Some(target) => self.append_string(target)?,
+            None => (0, 0),
+        };
         let extent_count = entry.extents.len() as u32;
         let entry_id = self
             .entry_count
@@ -57,8 +62,8 @@ impl Index {
         self.records.extend_from_slice(&entry.size.to_le_bytes());
         self.records.extend_from_slice(&path_off.to_le_bytes());
         self.records.extend_from_slice(&path_len.to_le_bytes());
-        self.records.extend_from_slice(&0u32.to_le_bytes());
-        self.records.extend_from_slice(&0u32.to_le_bytes());
+        self.records.extend_from_slice(&link_off.to_le_bytes());
+        self.records.extend_from_slice(&link_len.to_le_bytes());
         self.records.extend_from_slice(&extent_count.to_le_bytes());
         self.records.extend_from_slice(&0u32.to_le_bytes());
         for extent in entry.extents {
