@@ -10,6 +10,7 @@ use std::fmt;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Codec {
     Store,
+    Fast,
     Balanced,
 }
 
@@ -52,7 +53,7 @@ impl From<range::RangeError> for CodecError {
 #[allow(dead_code)]
 pub(crate) mod block;
 pub(crate) mod entropy;
-#[allow(dead_code)]
+pub(crate) mod greedy_parser;
 pub(crate) mod match_finder;
 pub(crate) mod optimal_parser;
 pub(crate) mod range;

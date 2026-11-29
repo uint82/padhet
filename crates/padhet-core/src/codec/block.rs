@@ -1,10 +1,11 @@
 //! Block codec dispatch.
 //!
-//! Store mode copies the block. Balanced mode parses it into literals and
-//! matches, then codes the tokens with an adaptive range coder. The decoder
-//! needs the raw length from the block header; the payload has no length
-//! prefix.
+//! Store mode copies the block. Fast and balanced modes parse it into
+//! literals and matches, then code the tokens with the same adaptive model;
+//! only the parser differs. The decoder needs the raw length from the block
+//! header; the payload has no length prefix.
 
+mod fast;
 mod store;
 
 use crate::codec::Codec;
@@ -22,6 +23,7 @@ const INITIAL_CAPACITY_LIMIT: usize = 1 << 20;
 pub(crate) fn encode(data: &[u8], codec: Codec) -> Vec<u8> {
     match codec {
         Codec::Store => store::encode(data),
+        Codec::Fast => fast::encode(data),
         Codec::Balanced => encode_balanced(data),
     }
 }
@@ -29,7 +31,7 @@ pub(crate) fn encode(data: &[u8], codec: Codec) -> Vec<u8> {
 pub(crate) fn decode(encoded: &[u8], raw_len: usize, codec: Codec) -> Result<Vec<u8>, CodecError> {
     match codec {
         Codec::Store => store::decode(encoded, raw_len),
-        Codec::Balanced => decode_tokens(encoded, raw_len),
+        Codec::Fast | Codec::Balanced => decode_tokens(encoded, raw_len),
     }
 }
 

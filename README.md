@@ -91,7 +91,7 @@ status.
 - [x] LZ77 match finder (hash chains)
 - [x] Optimal parser
 - [x] Balanced block codec with entropy-coded tokens
-- [ ] Store and fast modes
+- [x] Store and fast modes
 - [ ] Round-trip property tests
 - [ ] Fuzz targets for block codec
 
