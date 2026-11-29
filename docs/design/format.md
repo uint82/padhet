@@ -273,7 +273,9 @@ the archive, which version 1 does not support.
 
 A reader must validate lengths before allocation, reject integer overflow,
 and stop at the first structural error. Extraction checks the ratio guard
-before writing each chunk.
+before writing each chunk. `RandomAccessReader` applies the entry size and
+ratio limits before reading data, and rejects metadata TLV counts or sizes
+above the table limits.
 
 ## 12. Compatibility and versioning
 
