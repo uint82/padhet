@@ -89,7 +89,7 @@ status.
 
 - [x] Range coder with unit tests
 - [x] LZ77 match finder (hash chains)
-- [ ] Optimal parser
+- [x] Optimal parser
 - [ ] Store and fast modes
 - [ ] Round-trip property tests
 - [ ] Fuzz targets for block codec
