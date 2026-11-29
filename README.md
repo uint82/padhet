@@ -111,7 +111,7 @@ pull request.
 
 - [x] Open an issue to approve the CLI and test dependencies (`clap`,
   `assert_cmd`, `predicates`, `tempfile`).
-- [ ] Add the CLI skeleton: subcommands, `--help`, `--version`, stdout for
+- [x] Add the CLI skeleton: subcommands, `--help`, `--version`, stdout for
   data, stderr for diagnostics, TTY-aware color and progress, one error type,
   and the exit codes from `docs/design/cli.md`.
 - [ ] Add CLI integration tests that run the real binary in temporary
