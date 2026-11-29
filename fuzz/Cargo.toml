@@ -26,3 +26,10 @@ path = "fuzz_targets/block_round_trip.rs"
 test = false
 doc = false
 bench = false
+
+[[bin]]
+name = "reader"
+path = "fuzz_targets/reader.rs"
+test = false
+doc = false
+bench = false
