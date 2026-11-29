@@ -1,7 +1,7 @@
 # Testing strategy
 
 Status: draft
-Last updated: 2026-11-28
+Last updated: 2026-11-29
 
 Correctness and safety matter more than ratio. A compressor that loses data
 or writes outside the extraction root is worse than useless. This document
@@ -215,11 +215,22 @@ Small archives with known bytes lock the format:
 - one file, store mode
 - one file, balanced mode
 - directory plus file plus symlink
-- encrypted archive with a fixed test password
+- encrypted archive with a fixed test password, once encryption lands
 - archive with unknown optional TLV
 
-Fixtures are regenerated only when the format version changes, in a dedicated
-pull request with a spec update.
+The fixtures use a fixed archive id, creation time, block size, and codec, so
+the bytes do not depend on the clock. The unknown TLV fixture is a generated
+archive with one optional TLV injected into its index record.
+
+Regenerate all fixtures with:
+
+```sh
+cargo test -p padhet-core --lib regenerate_golden_fixtures -- --ignored
+```
+
+Review the byte diff before committing. CI never regenerates fixtures. Update
+them only when the format version changes, in a dedicated pull request with a
+spec update.
 
 ## 8. Benchmarks and regression
 
