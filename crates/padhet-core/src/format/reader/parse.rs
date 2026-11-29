@@ -10,18 +10,18 @@ use super::super::{
 use super::{ArchiveHeader, SKIP_CHUNK};
 use crate::Codec;
 
-pub(super) struct BlockHeader {
-    pub(super) block_type: u8,
-    pub(super) codec: Codec,
-    pub(super) flags: u8,
-    pub(super) entry_id: u32,
-    pub(super) raw_len: u32,
-    pub(super) stored_len: u32,
-    pub(super) payload_crc32c: u32,
+pub(crate) struct BlockHeader {
+    pub(crate) block_type: u8,
+    pub(crate) codec: Codec,
+    pub(crate) flags: u8,
+    pub(crate) entry_id: u32,
+    pub(crate) raw_len: u32,
+    pub(crate) stored_len: u32,
+    pub(crate) payload_crc32c: u32,
 }
 
 impl BlockHeader {
-    pub(super) fn parse(bytes: &[u8; BLOCK_HEADER_LEN]) -> Result<Self, ReadError> {
+    pub(crate) fn parse(bytes: &[u8; BLOCK_HEADER_LEN]) -> Result<Self, ReadError> {
         let block_type = parse_block_type(bytes[0])?;
         let codec = parse_codec(bytes[1])?;
         validate_filter(bytes[2])?;
@@ -110,7 +110,7 @@ fn read_preamble<R: Read>(reader: &mut R) -> Result<Preamble, ReadError> {
     })
 }
 
-pub(super) fn read_header<R: Read>(reader: &mut R) -> Result<ArchiveHeader, ReadError> {
+pub(crate) fn read_header<R: Read>(reader: &mut R) -> Result<ArchiveHeader, ReadError> {
     let preamble = read_preamble(reader)?;
     let mut bytes = [0; ARCHIVE_HEADER_LEN];
     reader.read_exact(&mut bytes)?;
@@ -170,11 +170,11 @@ pub(super) fn skip_with_crc<R: Read>(
     Ok(())
 }
 
-pub(super) fn u16_at(bytes: &[u8], offset: usize) -> u16 {
+pub(crate) fn u16_at(bytes: &[u8], offset: usize) -> u16 {
     u16::from_le_bytes([bytes[offset], bytes[offset + 1]])
 }
 
-pub(super) fn u32_at(bytes: &[u8], offset: usize) -> u32 {
+pub(crate) fn u32_at(bytes: &[u8], offset: usize) -> u32 {
     u32::from_le_bytes([
         bytes[offset],
         bytes[offset + 1],
@@ -183,7 +183,7 @@ pub(super) fn u32_at(bytes: &[u8], offset: usize) -> u32 {
     ])
 }
 
-pub(super) fn u64_at(bytes: &[u8], offset: usize) -> u64 {
+pub(crate) fn u64_at(bytes: &[u8], offset: usize) -> u64 {
     u64::from_le_bytes([
         bytes[offset],
         bytes[offset + 1],

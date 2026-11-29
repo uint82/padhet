@@ -99,7 +99,7 @@ status.
 
 - [x] `.pdh` writer
 - [x] `.pdh` reader with streaming
-- [ ] Entry index and random access
+- [x] Entry index and random access
 - [ ] Metadata: permissions, timestamps, symlinks, hardlinks
 - [ ] Path safety and resource limits
 - [ ] Golden format fixtures
