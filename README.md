@@ -93,7 +93,7 @@ status.
 - [x] Balanced block codec with entropy-coded tokens
 - [x] Store and fast modes
 - [x] Round-trip property tests
-- [ ] Fuzz targets for block codec
+- [x] Fuzz targets for block codec
 
 ### Phase 2: container
 

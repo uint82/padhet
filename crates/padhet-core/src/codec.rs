@@ -8,14 +8,14 @@ use std::fmt;
 /// Block compression mode, stored in the block header by the container.
 #[allow(dead_code)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Codec {
+pub enum Codec {
     Store,
     Fast,
     Balanced,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum CodecError {
+pub enum CodecError {
     Range(range::RangeError),
     InvalidDistance,
     InvalidLength,
@@ -51,7 +51,7 @@ impl From<range::RangeError> for CodecError {
 }
 
 #[allow(dead_code)]
-pub(crate) mod block;
+pub mod block;
 pub(crate) mod entropy;
 pub(crate) mod greedy_parser;
 pub(crate) mod match_finder;
