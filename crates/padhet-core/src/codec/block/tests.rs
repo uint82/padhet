@@ -1,0 +1,103 @@
+use super::{decode, encode};
+
+fn round_trip(data: &[u8]) {
+    let encoded = encode(data);
+    assert_eq!(decode(&encoded, data.len()).unwrap(), data);
+}
+
+fn random_bytes(seed: u64, length: usize) -> Vec<u8> {
+    let mut state = seed;
+    (0..length)
+        .map(|_| {
+            state = state
+                .wrapping_mul(6364136223846793005)
+                .wrapping_add(1442695040888963407);
+            (state >> 56) as u8
+        })
+        .collect()
+}
+
+#[test]
+fn round_trips_empty_input() {
+    round_trip(b"");
+}
+
+#[test]
+fn round_trips_one_byte() {
+    round_trip(b"a");
+}
+
+#[test]
+fn round_trips_short_text() {
+    round_trip(b"the quick brown fox jumps over the lazy dog");
+}
+
+#[test]
+fn round_trips_repeated_data() {
+    round_trip(&vec![b'a'; 10_000]);
+}
+
+#[test]
+fn round_trips_a_repeating_pattern() {
+    let data: Vec<u8> = b"abcd".iter().copied().cycle().take(10_000).collect();
+    round_trip(&data);
+}
+
+#[test]
+fn round_trips_deterministic_noise() {
+    round_trip(&random_bytes(7, 4096));
+}
+
+#[test]
+fn round_trips_a_long_distance() {
+    let data: Vec<u8> = (0..512).map(|index| (index * 37) as u8).collect();
+    round_trip(&data);
+}
+
+#[test]
+fn round_trips_every_short_length() {
+    for length in 0..64 {
+        round_trip(&random_bytes(length as u64, length));
+    }
+}
+
+#[test]
+fn decodes_exactly_the_declared_length() {
+    let data = b"abcdefghijklmnopqrstuvwxyz0123456789";
+    let encoded = encode(data);
+    assert_eq!(decode(&encoded, 10).unwrap(), &data[..10]);
+}
+
+#[test]
+fn rejects_an_empty_payload_for_nonempty_output() {
+    assert!(decode(&[], 10).is_err());
+}
+
+#[test]
+fn rejects_a_truncated_payload() {
+    let data = random_bytes(3, 1000);
+    let encoded = encode(&data);
+    assert!(decode(&encoded[..encoded.len() / 2], data.len()).is_err());
+}
+
+#[test]
+fn encoding_is_deterministic() {
+    let data = random_bytes(5, 1000);
+    assert_eq!(encode(&data), encode(&data));
+}
+
+#[test]
+fn round_trips_a_repeated_large_pattern() {
+    let pattern = random_bytes(13, 4096);
+    let mut data = pattern.clone();
+    data.extend_from_slice(&pattern);
+    round_trip(&data);
+}
+
+#[test]
+fn round_trips_a_mixed_large_input() {
+    let mut data = random_bytes(17, 32 * 1024);
+    data.extend_from_slice(b"the quick brown fox jumps over the lazy dog");
+    data.extend_from_slice(&random_bytes(19, 32 * 1024));
+    round_trip(&data);
+}

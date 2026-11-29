@@ -1,7 +1,49 @@
-// TODO: drop the dead_code allowances when the block codec uses these modules.
+//! Block codecs and their shared error type.
+//!
+//! TODO: implement the container and the remaining block modes.
+
+use std::error::Error;
+use std::fmt;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum CodecError {
+    Range(range::RangeError),
+    InvalidDistance,
+    InvalidLength,
+    InvalidToken,
+}
+
+impl fmt::Display for CodecError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Range(error) => write!(f, "range coder error: {error}"),
+            Self::InvalidDistance => f.write_str("match distance is out of range"),
+            Self::InvalidLength => f.write_str("match length is out of range"),
+            Self::InvalidToken => f.write_str("invalid token"),
+        }
+    }
+}
+
+impl Error for CodecError {
+    fn source(&self) -> Option<&(dyn Error + 'static)> {
+        match self {
+            Self::Range(error) => Some(error),
+            _ => None,
+        }
+    }
+}
+
+impl From<range::RangeError> for CodecError {
+    fn from(error: range::RangeError) -> Self {
+        Self::Range(error)
+    }
+}
+
+#[allow(dead_code)]
+pub(crate) mod block;
+pub(crate) mod entropy;
 #[allow(dead_code)]
 pub(crate) mod match_finder;
-#[allow(dead_code)]
 pub(crate) mod optimal_parser;
-#[allow(dead_code)]
 pub(crate) mod range;
+pub(crate) mod token_coder;
