@@ -7,7 +7,7 @@ use crate::Codec;
 use crate::codec::block;
 use parse::{BlockHeader, read_header, read_prefix, skip_with_crc};
 
-mod parse;
+pub(crate) mod parse;
 
 const SKIP_CHUNK: usize = 8 * 1024;
 
@@ -116,26 +116,30 @@ impl<R: Read> Reader<R> {
     fn read_data_block(&mut self, header: &BlockHeader) -> Result<Block, ReadError> {
         let mut payload = vec![0; header.stored_len as usize];
         self.reader.read_exact(&mut payload)?;
-        let data = if header.codec == Codec::Store && payload.len() == header.raw_len as usize {
-            payload
-        } else {
-            block::decode(&payload, header.raw_len as usize, header.codec)
-                .map_err(ReadError::Decode)?
-        };
-        let actual = crc32c(&data);
-        if actual != header.payload_crc32c {
-            return Err(ReadError::CrcMismatch(
-                "block",
-                header.payload_crc32c,
-                actual,
-            ));
-        }
+        let data = decode_payload(payload, header)?;
         Ok(Block {
             entry_id: header.entry_id,
             is_last: header.flags & BLOCK_FLAG_LAST != 0,
             data,
         })
     }
+}
+
+pub(crate) fn decode_payload(payload: Vec<u8>, header: &BlockHeader) -> Result<Vec<u8>, ReadError> {
+    let data = if header.codec == Codec::Store && payload.len() == header.raw_len as usize {
+        payload
+    } else {
+        block::decode(&payload, header.raw_len as usize, header.codec).map_err(ReadError::Decode)?
+    };
+    let actual = crc32c(&data);
+    if actual != header.payload_crc32c {
+        return Err(ReadError::CrcMismatch(
+            "block",
+            header.payload_crc32c,
+            actual,
+        ));
+    }
+    Ok(data)
 }
 
 #[cfg(test)]

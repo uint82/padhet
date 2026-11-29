@@ -4,7 +4,14 @@ use super::{INDEX_HEADER_LEN, INDEX_MAGIC, WriteError};
 
 pub(crate) const ENTRY_TYPE_FILE: u8 = 0;
 pub(crate) const ENTRY_TYPE_DIRECTORY: u8 = 1;
+pub(crate) const ENTRY_TYPE_SYMLINK: u8 = 2;
+pub(crate) const ENTRY_TYPE_HARDLINK: u8 = 3;
+pub(crate) const ENTRY_TYPE_FIFO: u8 = 4;
+pub(crate) const ENTRY_TYPE_SOCKET: u8 = 5;
+pub(crate) const ENTRY_TYPE_BLOCK_DEVICE: u8 = 6;
+pub(crate) const ENTRY_TYPE_CHAR_DEVICE: u8 = 7;
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct Extent {
     pub(crate) block_id: u32,
     pub(crate) offset: u32,
