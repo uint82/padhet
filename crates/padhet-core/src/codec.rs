@@ -1,6 +1,6 @@
 //! Block codecs and their shared error type.
 //!
-//! TODO: implement the container and the remaining block modes.
+//! TODO: implement the max block mode.
 
 use std::error::Error;
 use std::fmt;
@@ -21,6 +21,15 @@ pub enum Codec {
 impl Codec {
     pub(crate) const fn id(self) -> u8 {
         self as u8
+    }
+
+    pub(crate) const fn from_id(id: u8) -> Option<Self> {
+        match id {
+            0 => Some(Self::Store),
+            1 => Some(Self::Fast),
+            2 => Some(Self::Balanced),
+            _ => None,
+        }
     }
 }
 
