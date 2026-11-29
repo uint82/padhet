@@ -63,31 +63,34 @@ impl<W: Write> Writer<W> {
     /// Adds a regular file, splitting its data into blocks.
     pub fn add_file(&mut self, path: &str, data: &[u8]) -> Result<(), WriteError> {
         validate_path(path)?;
-        let entry_id = self.next_entry_id()?;
         let extents = self.reserve_extents(data.len())?;
-        self.index.add(EntryRecord {
-            entry_id,
+        let entry_id = self.index.add(EntryRecord {
             entry_type: ENTRY_TYPE_FILE,
             mode: FILE_MODE,
             path,
             size: data.len() as u64,
             extents: &extents,
         })?;
-        self.write_blocks(entry_id, data)
+        let block_size = self.options.block_size as usize;
+        let block_count = data.len().div_ceil(block_size);
+        for (index, chunk) in data.chunks(block_size).enumerate() {
+            self.write_block(entry_id, chunk, index + 1 == block_count)?;
+        }
+        Ok(())
     }
 
     /// Adds a directory entry.
     pub fn add_directory(&mut self, path: &str) -> Result<(), WriteError> {
         validate_path(path)?;
-        let entry_id = self.next_entry_id()?;
-        self.index.add(EntryRecord {
-            entry_id,
-            entry_type: ENTRY_TYPE_DIRECTORY,
-            mode: DIRECTORY_MODE,
-            path,
-            size: 0,
-            extents: &[],
-        })
+        self.index
+            .add(EntryRecord {
+                entry_type: ENTRY_TYPE_DIRECTORY,
+                mode: DIRECTORY_MODE,
+                path,
+                size: 0,
+                extents: &[],
+            })
+            .map(|_| ())
     }
 
     /// Writes the index and footer, flushes, and returns the underlying writer.
@@ -133,15 +136,6 @@ impl<W: Write> Writer<W> {
         Ok(())
     }
 
-    fn write_blocks(&mut self, entry_id: u32, data: &[u8]) -> Result<(), WriteError> {
-        let block_size = self.options.block_size as usize;
-        let block_count = data.len().div_ceil(block_size);
-        for (index, chunk) in data.chunks(block_size).enumerate() {
-            self.write_block(entry_id, chunk, index + 1 == block_count)?;
-        }
-        Ok(())
-    }
-
     fn write_block(&mut self, entry_id: u32, raw: &[u8], is_last: bool) -> Result<(), WriteError> {
         let (codec_id, payload) = self.encode_block(raw);
         let header = block_header(entry_id, raw, codec_id, payload.len(), is_last);
@@ -180,13 +174,6 @@ impl<W: Write> Writer<W> {
         }
         self.block_count = end;
         Ok(extents)
-    }
-
-    fn next_entry_id(&self) -> Result<u32, WriteError> {
-        self.index
-            .entry_count
-            .checked_add(1)
-            .ok_or(WriteError::TooLarge("entry count"))
     }
 
     fn write_footer(

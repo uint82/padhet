@@ -12,7 +12,6 @@ pub(crate) struct Extent {
 }
 
 pub(crate) struct EntryRecord<'a> {
-    pub(crate) entry_id: u32,
     pub(crate) entry_type: u8,
     pub(crate) mode: u32,
     pub(crate) path: &'a str,
@@ -28,16 +27,15 @@ pub(crate) struct Index {
 }
 
 impl Index {
-    pub(crate) fn add(&mut self, entry: EntryRecord<'_>) -> Result<(), WriteError> {
+    pub(crate) fn add(&mut self, entry: EntryRecord<'_>) -> Result<u32, WriteError> {
         let (path_off, path_len) = self.append_string(entry.path)?;
         let extent_count = entry.extents.len() as u32;
-        let entry_count = self
+        let entry_id = self
             .entry_count
             .checked_add(1)
             .ok_or(WriteError::TooLarge("entry count"))?;
 
-        self.records
-            .extend_from_slice(&entry.entry_id.to_le_bytes());
+        self.records.extend_from_slice(&entry_id.to_le_bytes());
         self.records.push(entry.entry_type);
         self.records.push(0);
         self.records.extend_from_slice(&entry.mode.to_le_bytes());
@@ -57,8 +55,8 @@ impl Index {
             self.records.extend_from_slice(&extent.offset.to_le_bytes());
             self.records.extend_from_slice(&extent.len.to_le_bytes());
         }
-        self.entry_count = entry_count;
-        Ok(())
+        self.entry_count = entry_id;
+        Ok(entry_id)
     }
 
     pub(crate) fn write_to<W: Write>(&self, writer: &mut W) -> io::Result<()> {
