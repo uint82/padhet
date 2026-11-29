@@ -56,6 +56,8 @@ jobs:
             max_len: 1048577
           - target: reader
             max_len: 1048581
+          - target: random_reader
+            max_len: 1048581
     env:
       CARGO_FUZZ_VERSION: 0.13.2
     steps:
