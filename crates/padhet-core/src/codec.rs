@@ -6,12 +6,22 @@ use std::error::Error;
 use std::fmt;
 
 /// Block compression mode, stored in the block header by the container.
-#[allow(dead_code)]
+#[repr(u8)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum Codec {
-    Store,
-    Fast,
-    Balanced,
+    /// Copies the block unchanged.
+    Store = 0,
+    /// Greedy LZ77 parse with the shared token coder.
+    Fast = 1,
+    /// Optimal parse with the shared token coder.
+    Balanced = 2,
+}
+
+impl Codec {
+    pub(crate) const fn id(self) -> u8 {
+        self as u8
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
