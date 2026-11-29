@@ -1,7 +1,7 @@
 use std::io::Cursor;
 
 use padhet_core::Codec;
-use padhet_core::format::{EntryType, RandomAccessReader, WriteOptions, Writer};
+use padhet_core::format::{EntryType, Metadata, RandomAccessReader, WriteOptions, Writer};
 
 const ARCHIVE_ID: [u8; 16] = [0x24; 16];
 
@@ -31,6 +31,30 @@ fn lists_entries_from_the_public_writer() {
     assert_eq!(entries[0].entry_type, EntryType::Directory);
     assert_eq!(entries[1].path, "docs/readme.txt");
     assert_eq!(entries[2].path, "other.bin");
+}
+
+#[test]
+fn reads_metadata_from_the_public_writer() {
+    let metadata = Metadata {
+        mode: 0o640,
+        uid: Some(1000),
+        gid: Some(100),
+        mtime_ms: 1_700_000_000_000,
+    };
+    let options = WriteOptions {
+        archive_id: ARCHIVE_ID,
+        created_unix_ms: 1,
+        block_size: 1024,
+        codec: Codec::Store,
+    };
+    let mut writer = Writer::new(Vec::new(), options).expect("writer");
+    writer
+        .add_file_with_metadata("owned", b"data", metadata)
+        .expect("file");
+    let bytes = writer.finish().expect("finish");
+    let reader = RandomAccessReader::new(Cursor::new(bytes.as_slice())).expect("reader");
+
+    assert_eq!(reader.entries()[0].metadata, metadata);
 }
 
 #[test]

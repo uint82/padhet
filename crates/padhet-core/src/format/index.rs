@@ -1,5 +1,6 @@
 use std::io::{self, Write};
 
+use super::metadata::{Metadata, UNKNOWN_ID};
 use super::{INDEX_HEADER_LEN, INDEX_MAGIC, WriteError};
 
 pub(crate) const ENTRY_TYPE_FILE: u8 = 0;
@@ -20,7 +21,7 @@ pub(crate) struct Extent {
 
 pub(crate) struct EntryRecord<'a> {
     pub(crate) entry_type: u8,
-    pub(crate) mode: u32,
+    pub(crate) metadata: Metadata,
     pub(crate) path: &'a str,
     pub(crate) size: u64,
     pub(crate) extents: &'a [Extent],
@@ -45,10 +46,14 @@ impl Index {
         self.records.extend_from_slice(&entry_id.to_le_bytes());
         self.records.push(entry.entry_type);
         self.records.push(0);
-        self.records.extend_from_slice(&entry.mode.to_le_bytes());
-        self.records.extend_from_slice(&u32::MAX.to_le_bytes());
-        self.records.extend_from_slice(&u32::MAX.to_le_bytes());
-        self.records.extend_from_slice(&0i64.to_le_bytes());
+        self.records
+            .extend_from_slice(&entry.metadata.mode.to_le_bytes());
+        self.records
+            .extend_from_slice(&entry.metadata.uid.unwrap_or(UNKNOWN_ID).to_le_bytes());
+        self.records
+            .extend_from_slice(&entry.metadata.gid.unwrap_or(UNKNOWN_ID).to_le_bytes());
+        self.records
+            .extend_from_slice(&entry.metadata.mtime_ms.to_le_bytes());
         self.records.extend_from_slice(&entry.size.to_le_bytes());
         self.records.extend_from_slice(&path_off.to_le_bytes());
         self.records.extend_from_slice(&path_len.to_le_bytes());

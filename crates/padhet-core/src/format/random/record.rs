@@ -2,8 +2,9 @@ use std::collections::HashSet;
 
 use super::super::MAX_PATH_LEN;
 use super::super::index::Extent;
+use super::super::metadata::{Metadata, UNKNOWN_ID};
 use super::super::read_error::ReadError;
-use super::super::reader::parse::{u32_at, u64_at};
+use super::super::reader::parse::{i64_at, u32_at, u64_at};
 use super::{Entry, EntryType};
 
 pub(super) const ENTRY_RECORD_FIXED_LEN: usize = 58;
@@ -26,6 +27,12 @@ pub(super) fn parse_record(
     let entry_type = EntryType::from_id(fixed[4])
         .ok_or(ReadError::Invalid("entry type", u64::from(fixed[4])))?;
     validate_entry_flags(fixed[5])?;
+    let metadata = Metadata {
+        mode: u32_at(fixed, 6),
+        uid: optional_id(u32_at(fixed, 10)),
+        gid: optional_id(u32_at(fixed, 14)),
+        mtime_ms: i64_at(fixed, 18),
+    };
     let size = u64_at(fixed, 26);
     if size > i64::MAX as u64 {
         return Err(ReadError::TooLarge("entry size"));
@@ -40,6 +47,7 @@ pub(super) fn parse_record(
         Entry {
             id,
             entry_type,
+            metadata,
             size,
             path,
             extents,
@@ -71,6 +79,10 @@ fn validate_entry_flags(flags: u8) -> Result<(), ReadError> {
         return Err(ReadError::Unsupported("manifest hash"));
     }
     Ok(())
+}
+
+fn optional_id(id: u32) -> Option<u32> {
+    (id != UNKNOWN_ID).then_some(id)
 }
 
 fn read_path(strings: &[u8], offset: u32, len: u32) -> Result<String, ReadError> {

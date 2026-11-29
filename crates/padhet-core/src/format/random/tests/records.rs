@@ -1,4 +1,72 @@
 use super::*;
+use crate::format::Metadata;
+
+#[test]
+fn reads_file_metadata() {
+    let metadata = Metadata {
+        mode: 0o600,
+        uid: Some(1000),
+        gid: Some(100),
+        mtime_ms: 42,
+    };
+    let bytes = archive(Codec::Store, 1024, |writer| {
+        writer
+            .add_file_with_metadata("a", b"", metadata)
+            .expect("file");
+    });
+    let reader = open(&bytes);
+
+    assert_eq!(reader.entries()[0].metadata, metadata);
+}
+
+#[test]
+fn reads_unknown_owner_ids_as_none() {
+    let bytes = archive(Codec::Store, 1024, |writer| {
+        writer
+            .add_file_with_metadata(
+                "a",
+                b"",
+                Metadata {
+                    mode: 0o644,
+                    uid: None,
+                    gid: None,
+                    mtime_ms: 0,
+                },
+            )
+            .expect("file");
+    });
+    let reader = open(&bytes);
+
+    assert_eq!(reader.entries()[0].metadata.uid, None);
+    assert_eq!(reader.entries()[0].metadata.gid, None);
+}
+
+#[test]
+fn reads_extreme_timestamps() {
+    let times = [i64::MIN, -1, i64::MAX];
+    let bytes = archive(Codec::Store, 1024, |writer| {
+        for (index, mtime_ms) in times.iter().enumerate() {
+            writer
+                .add_file_with_metadata(
+                    &index.to_string(),
+                    b"",
+                    Metadata {
+                        mtime_ms: *mtime_ms,
+                        ..Metadata::default()
+                    },
+                )
+                .expect("file");
+        }
+    });
+    let reader = open(&bytes);
+    let actual: Vec<i64> = reader
+        .entries()
+        .iter()
+        .map(|entry| entry.metadata.mtime_ms)
+        .collect();
+
+    assert_eq!(actual, times);
+}
 
 #[test]
 fn rejects_an_unknown_entry_type() {

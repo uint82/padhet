@@ -196,6 +196,6 @@ pub(crate) fn u64_at(bytes: &[u8], offset: usize) -> u64 {
     ])
 }
 
-fn i64_at(bytes: &[u8], offset: usize) -> i64 {
+pub(crate) fn i64_at(bytes: &[u8], offset: usize) -> i64 {
     u64_at(bytes, offset) as i64
 }

@@ -4,6 +4,8 @@ use super::*;
 use crate::Codec;
 use crate::format::{DEFAULT_BLOCK_SIZE, FOOTER_LEN, INDEX_HEADER_LEN};
 
+mod metadata;
+
 const ARCHIVE_ID: [u8; 16] = [0x42; 16];
 
 fn options(codec: Codec) -> WriteOptions {

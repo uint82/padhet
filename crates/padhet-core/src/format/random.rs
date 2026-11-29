@@ -5,6 +5,7 @@ use super::index::{
     ENTRY_TYPE_BLOCK_DEVICE, ENTRY_TYPE_CHAR_DEVICE, ENTRY_TYPE_DIRECTORY, ENTRY_TYPE_FIFO,
     ENTRY_TYPE_FILE, ENTRY_TYPE_HARDLINK, ENTRY_TYPE_SOCKET, ENTRY_TYPE_SYMLINK, Extent,
 };
+use super::metadata::Metadata;
 use super::read_error::ReadError;
 use super::reader::decode_payload;
 use super::reader::parse::{BlockHeader, read_header};
@@ -63,6 +64,8 @@ pub struct Entry {
     pub id: u32,
     /// Kind of filesystem object.
     pub entry_type: EntryType,
+    /// Portable metadata stored with the entry.
+    pub metadata: Metadata,
     /// Logical size in bytes.
     pub size: u64,
     /// Path relative to the archive root.
