@@ -1,0 +1,28 @@
+[package]
+name = "padhet-fuzz"
+version = "0.0.0"
+publish = false
+edition = "2024"
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "0.4"
+
+[dependencies.padhet-core]
+path = "../crates/padhet-core"
+
+[[bin]]
+name = "block_decode"
+path = "fuzz_targets/block_decode.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "block_round_trip"
+path = "fuzz_targets/block_round_trip.rs"
+test = false
+doc = false
+bench = false

@@ -20,7 +20,7 @@ const MATCH_FINDER_DEPTH: usize = 32;
 const LOOKAHEAD: usize = 64;
 const INITIAL_CAPACITY_LIMIT: usize = 1 << 20;
 
-pub(crate) fn encode(data: &[u8], codec: Codec) -> Vec<u8> {
+pub fn encode(data: &[u8], codec: Codec) -> Vec<u8> {
     match codec {
         Codec::Store => store::encode(data),
         Codec::Fast => fast::encode(data),
@@ -28,7 +28,7 @@ pub(crate) fn encode(data: &[u8], codec: Codec) -> Vec<u8> {
     }
 }
 
-pub(crate) fn decode(encoded: &[u8], raw_len: usize, codec: Codec) -> Result<Vec<u8>, CodecError> {
+pub fn decode(encoded: &[u8], raw_len: usize, codec: Codec) -> Result<Vec<u8>, CodecError> {
     match codec {
         Codec::Store => store::decode(encoded, raw_len),
         Codec::Fast | Codec::Balanced => decode_tokens(encoded, raw_len),

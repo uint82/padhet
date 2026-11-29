@@ -1,5 +1,6 @@
 [workspace]
 members = ["crates/padhet-cli", "crates/padhet-core", "xtask"]
+exclude = ["fuzz"]
 resolver = "3"
 
 [workspace.package]

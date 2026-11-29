@@ -17,7 +17,7 @@ const RANGE_TOP: u32 = 1 << 24;
 const FLUSH_BYTES: usize = 5;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum RangeError {
+pub enum RangeError {
     UnexpectedEnd,
 }
 
