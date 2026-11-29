@@ -102,7 +102,7 @@ status.
 - [x] Entry index and random access
 - [x] Metadata: permissions, timestamps, symlinks, hardlinks
 - [x] Path safety and resource limits
-- [ ] Golden format fixtures
+- [x] Golden format fixtures
 
 ### Phase 3: performance
 

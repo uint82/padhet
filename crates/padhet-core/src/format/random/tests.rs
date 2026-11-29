@@ -98,6 +98,7 @@ fn refresh_index_crc(bytes: &mut [u8]) {
     refresh_footer_crc(bytes);
 }
 
+mod golden;
 mod index;
 mod limits;
 mod links;
