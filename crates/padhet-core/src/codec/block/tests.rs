@@ -1,21 +1,30 @@
 use super::{decode, encode};
 use crate::codec::Codec;
+use proptest::prelude::*;
 
 const CODECS: [Codec; 3] = [Codec::Store, Codec::Fast, Codec::Balanced];
 
-fn round_trip(data: &[u8], codec: Codec) {
+fn decode_round_trip(data: &[u8], codec: Codec) -> Vec<u8> {
     let encoded = encode(data, codec);
-    assert_eq!(
-        decode(&encoded, data.len(), codec).unwrap(),
-        data,
-        "{codec:?}"
-    );
+    decode(&encoded, data.len(), codec).unwrap()
+}
+
+fn round_trip(data: &[u8], codec: Codec) {
+    assert_eq!(decode_round_trip(data, codec).as_slice(), data, "{codec:?}");
 }
 
 fn round_trip_every_codec(data: &[u8]) {
     for codec in CODECS {
         round_trip(data, codec);
     }
+}
+
+fn check_round_trip(data: &[u8]) -> Result<(), TestCaseError> {
+    for codec in CODECS {
+        let decoded = decode_round_trip(data, codec);
+        prop_assert_eq!(decoded.as_slice(), data, "{:?}", codec);
+    }
+    Ok(())
 }
 
 fn random_bytes(seed: u64, length: usize) -> Vec<u8> {
@@ -134,4 +143,29 @@ fn round_trips_a_mixed_large_input() {
     data.extend_from_slice(b"the quick brown fox jumps over the lazy dog");
     data.extend_from_slice(&random_bytes(19, 32 * 1024));
     round_trip_every_codec(&data);
+}
+
+proptest! {
+    #[test]
+    fn round_trips_arbitrary_bytes(data in prop::collection::vec(any::<u8>(), 0..=4096)) {
+        check_round_trip(&data)?;
+    }
+}
+
+proptest! {
+    #[test]
+    fn round_trips_repetitive_bytes(
+        data in prop::collection::vec(prop::sample::select(&b"ab"[..]), 0..=256)
+    ) {
+        check_round_trip(&data)?;
+    }
+}
+
+proptest! {
+    // Balanced mode dominates the runtime, so the large case count stays low.
+    #![proptest_config(ProptestConfig::with_cases(2))]
+    #[test]
+    fn round_trips_large_inputs(data in prop::collection::vec(any::<u8>(), 0..=1 << 20)) {
+        check_round_trip(&data)?;
+    }
 }

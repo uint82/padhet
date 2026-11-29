@@ -92,7 +92,7 @@ status.
 - [x] Optimal parser
 - [x] Balanced block codec with entropy-coded tokens
 - [x] Store and fast modes
-- [ ] Round-trip property tests
+- [x] Round-trip property tests
 - [ ] Fuzz targets for block codec
 
 ### Phase 2: container
