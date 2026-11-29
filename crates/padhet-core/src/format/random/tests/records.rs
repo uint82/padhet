@@ -1,5 +1,5 @@
 use super::*;
-use crate::format::Metadata;
+use crate::format::{MAX_TLV_LEN, MAX_XATTR_COUNT, Metadata};
 
 #[test]
 fn reads_file_metadata() {
@@ -275,4 +275,33 @@ fn rejects_metadata_tlvs_outside_the_record_region() {
     let error = open_error(&bytes);
 
     assert!(matches!(error, ReadError::Invalid("metadata TLV", 58)));
+}
+
+#[test]
+fn rejects_too_many_metadata_tlvs() {
+    let mut bytes = archive(Codec::Store, 1024, |writer| {
+        writer.add_directory("dir").expect("directory");
+    });
+    let record = record_offset(&bytes);
+    bytes[record + 54..record + 58].copy_from_slice(&(MAX_XATTR_COUNT + 1).to_le_bytes());
+    refresh_index_crc(&mut bytes);
+    let error = open_error(&bytes);
+
+    assert!(matches!(error, ReadError::TooLarge("xattr count")));
+}
+
+#[test]
+fn rejects_a_metadata_tlv_over_the_limit() {
+    let mut bytes = archive(Codec::Store, 1024, |writer| {
+        writer.add_directory("a").expect("first");
+        writer.add_directory("b").expect("second");
+    });
+    let record = record_offset(&bytes);
+    bytes[record + 54..record + 58].copy_from_slice(&1u32.to_le_bytes());
+    let tlv = record + 58;
+    bytes[tlv + 4..tlv + 8].copy_from_slice(&(MAX_TLV_LEN + 1).to_le_bytes());
+    refresh_index_crc(&mut bytes);
+    let error = open_error(&bytes);
+
+    assert!(matches!(error, ReadError::TooLarge("metadata TLV")));
 }

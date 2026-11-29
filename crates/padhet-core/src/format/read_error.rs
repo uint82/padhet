@@ -22,6 +22,8 @@ pub enum ReadError {
     CrcMismatch(&'static str, u32, u32),
     /// A declared length exceeds a format limit.
     TooLarge(&'static str),
+    /// A safety limit stopped the read.
+    LimitExceeded(&'static str),
     /// A block payload could not be decoded.
     Decode(CodecError),
 }
@@ -41,6 +43,7 @@ impl fmt::Display for ReadError {
                 "{section} CRC32C mismatch: expected {expected:08x}, got {actual:08x}"
             ),
             Self::TooLarge(what) => write!(f, "{what} exceeds the format limit"),
+            Self::LimitExceeded(what) => write!(f, "safety limit exceeded: {what}"),
             Self::Decode(error) => write!(f, "block decode failed: {error}"),
         }
     }

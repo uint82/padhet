@@ -3,6 +3,7 @@
 mod crc32c;
 mod error;
 mod index;
+mod limits;
 mod metadata;
 mod random;
 mod read_error;
@@ -10,6 +11,7 @@ mod reader;
 mod writer;
 
 pub use error::WriteError;
+pub use limits::ReadLimits;
 pub use metadata::Metadata;
 pub use random::{Entry, EntryType, RandomAccessReader};
 pub use read_error::ReadError;
@@ -24,6 +26,12 @@ pub const MAX_BLOCK_SIZE: u32 = 64 * 1024 * 1024;
 
 /// Maximum path length in bytes.
 pub const MAX_PATH_LEN: usize = 4096;
+
+/// Maximum metadata TLV length in bytes.
+pub const MAX_TLV_LEN: u32 = 16 * 1024 * 1024;
+
+/// Maximum metadata TLVs per entry.
+pub const MAX_XATTR_COUNT: u32 = 65_535;
 
 const MAGIC: [u8; 8] = [0x50, 0x44, 0x48, 0x89, 0x0d, 0x0a, 0x1a, 0x0a];
 const FORMAT_MAJOR: u16 = 0;

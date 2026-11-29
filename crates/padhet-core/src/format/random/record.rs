@@ -1,10 +1,10 @@
 use std::collections::HashSet;
 
-use super::super::MAX_PATH_LEN;
 use super::super::index::Extent;
 use super::super::metadata::{Metadata, UNKNOWN_ID};
 use super::super::read_error::ReadError;
 use super::super::reader::parse::{i64_at, u32_at, u64_at};
+use super::super::{MAX_PATH_LEN, MAX_TLV_LEN, MAX_XATTR_COUNT};
 use super::{Entry, EntryType};
 
 pub(super) const ENTRY_RECORD_FIXED_LEN: usize = 58;
@@ -205,9 +205,16 @@ fn reject_overlaps(extents: &[Extent]) -> Result<(), ReadError> {
 }
 
 fn skip_xattrs(records: &[u8], mut offset: usize, count: u32) -> Result<usize, ReadError> {
+    if count > MAX_XATTR_COUNT {
+        return Err(ReadError::TooLarge("xattr count"));
+    }
     for _ in 0..count {
         let header = take(records, offset, TLV_HEADER_LEN, "metadata TLV")?;
-        let len = u32_at(header, 4) as usize;
+        let len = u32_at(header, 4);
+        if len > MAX_TLV_LEN {
+            return Err(ReadError::TooLarge("metadata TLV"));
+        }
+        let len = len as usize;
         let end = offset
             .checked_add(TLV_HEADER_LEN)
             .and_then(|start| start.checked_add(len))
