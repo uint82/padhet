@@ -33,3 +33,10 @@ path = "fuzz_targets/reader.rs"
 test = false
 doc = false
 bench = false
+
+[[bin]]
+name = "random_reader"
+path = "fuzz_targets/random_reader.rs"
+test = false
+doc = false
+bench = false
