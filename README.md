@@ -109,7 +109,7 @@ status.
 Ship a usable `pdh` before performance work. Each code step is one focused
 pull request.
 
-- [ ] Open an issue to approve the CLI and test dependencies (`clap`,
+- [x] Open an issue to approve the CLI and test dependencies (`clap`,
   `assert_cmd`, `predicates`, `tempfile`).
 - [ ] Add the CLI skeleton: subcommands, `--help`, `--version`, stdout for
   data, stderr for diagnostics, TTY-aware color and progress, one error type,
