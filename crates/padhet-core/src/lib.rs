@@ -1,6 +1,7 @@
 //! Core types for reading and writing `.pdh` archives.
 
 pub mod format;
+pub mod safety;
 
 #[cfg(fuzzing)]
 pub mod codec;

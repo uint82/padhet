@@ -5,6 +5,7 @@ use super::index::{
     ENTRY_TYPE_BLOCK_DEVICE, ENTRY_TYPE_CHAR_DEVICE, ENTRY_TYPE_DIRECTORY, ENTRY_TYPE_FIFO,
     ENTRY_TYPE_FILE, ENTRY_TYPE_HARDLINK, ENTRY_TYPE_SOCKET, ENTRY_TYPE_SYMLINK, Extent,
 };
+use super::limits::ReadLimits;
 use super::metadata::Metadata;
 use super::read_error::ReadError;
 use super::reader::decode_payload;
@@ -12,8 +13,10 @@ use super::reader::parse::{BlockHeader, read_header};
 use super::{
     ArchiveHeader, BLOCK_HEADER_LEN, BLOCK_TYPE_DATA, BLOCK_TYPE_PADDING, FOOTER_LEN, INDEX_CODEC,
 };
+use blocks::BlockInfo;
 use parse::{Footer, parse_footer, parse_index};
 
+mod blocks;
 mod parse;
 mod record;
 
@@ -75,12 +78,6 @@ pub struct Entry {
     extents: Vec<Extent>,
 }
 
-#[derive(Debug, Clone, Copy)]
-struct BlockInfo {
-    offset: u64,
-    raw_len: u32,
-}
-
 /// Reads individual entries from a seekable `.pdh` archive.
 ///
 /// Opening reads the header, footer, and entry index. Block headers are
@@ -93,11 +90,17 @@ pub struct RandomAccessReader<R: Read + Seek> {
     index_offset: u64,
     entries: Vec<Entry>,
     blocks: Option<Vec<Option<BlockInfo>>>,
+    limits: ReadLimits,
 }
 
 impl<R: Read + Seek> RandomAccessReader<R> {
     /// Opens an archive from the start of a seekable reader.
     pub fn new(reader: R) -> Result<Self, ReadError> {
+        Self::with_limits(reader, ReadLimits::default())
+    }
+
+    /// Opens an archive with explicit read limits.
+    pub fn with_limits(reader: R, limits: ReadLimits) -> Result<Self, ReadError> {
         let mut reader = BufReader::new(reader);
         reader.seek(SeekFrom::Start(0))?;
         let header = read_header(&mut reader)?;
@@ -131,6 +134,7 @@ impl<R: Read + Seek> RandomAccessReader<R> {
             index_offset: footer.index_offset,
             entries,
             blocks: None,
+            limits,
         })
     }
 
@@ -167,7 +171,10 @@ impl<R: Read + Seek> RandomAccessReader<R> {
         if entry.extents.is_empty() {
             return Ok(Vec::new());
         }
+        let size = entry.size;
         self.ensure_blocks()?;
+        let stored = self.entry_stored_len(index)?;
+        self.limits.check_entry(size, stored)?;
         let mut data = Vec::new();
         let mut cached_id = None;
         let mut cached_block = Vec::new();
@@ -186,7 +193,7 @@ impl<R: Read + Seek> RandomAccessReader<R> {
                 .ok_or(ReadError::Invalid("extent length", u64::from(extent.len)))?;
             data.extend_from_slice(bytes);
         }
-        if data.len() as u64 != self.entries[index].size {
+        if data.len() as u64 != size {
             return Err(ReadError::Invalid("entry size", data.len() as u64));
         }
         Ok(data)
@@ -211,6 +218,7 @@ impl<R: Read + Seek> RandomAccessReader<R> {
                 BLOCK_TYPE_DATA => Some(BlockInfo {
                     offset,
                     raw_len: header.raw_len,
+                    stored_len: header.stored_len,
                 }),
                 BLOCK_TYPE_PADDING => None,
                 _ => return Err(ReadError::Unsupported("recovery blocks")),

@@ -101,7 +101,7 @@ status.
 - [x] `.pdh` reader with streaming
 - [x] Entry index and random access
 - [x] Metadata: permissions, timestamps, symlinks, hardlinks
-- [ ] Path safety and resource limits
+- [x] Path safety and resource limits
 - [ ] Golden format fixtures
 
 ### Phase 3: performance

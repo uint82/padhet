@@ -33,6 +33,10 @@ fn open(bytes: &[u8]) -> RandomAccessReader<Cursor<&[u8]>> {
     RandomAccessReader::new(Cursor::new(bytes)).expect("reader")
 }
 
+fn open_with_limits(bytes: &[u8], limits: ReadLimits) -> RandomAccessReader<Cursor<&[u8]>> {
+    RandomAccessReader::with_limits(Cursor::new(bytes), limits).expect("reader")
+}
+
 fn open_error(bytes: &[u8]) -> ReadError {
     match RandomAccessReader::new(Cursor::new(bytes)) {
         Ok(_) => panic!("reader opened"),
@@ -95,6 +99,7 @@ fn refresh_index_crc(bytes: &mut [u8]) {
 }
 
 mod index;
+mod limits;
 mod links;
 mod read;
 mod records;
