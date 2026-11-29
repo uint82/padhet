@@ -1,8 +1,11 @@
 use super::{decode, encode};
+use crate::codec::Codec;
+
+const CODEC: Codec = Codec::Balanced;
 
 fn round_trip(data: &[u8]) {
-    let encoded = encode(data);
-    assert_eq!(decode(&encoded, data.len()).unwrap(), data);
+    let encoded = encode(data, CODEC);
+    assert_eq!(decode(&encoded, data.len(), CODEC).unwrap(), data);
 }
 
 fn random_bytes(seed: u64, length: usize) -> Vec<u8> {
@@ -64,26 +67,26 @@ fn round_trips_every_short_length() {
 #[test]
 fn decodes_exactly_the_declared_length() {
     let data = b"abcdefghijklmnopqrstuvwxyz0123456789";
-    let encoded = encode(data);
-    assert_eq!(decode(&encoded, 10).unwrap(), &data[..10]);
+    let encoded = encode(data, CODEC);
+    assert_eq!(decode(&encoded, 10, CODEC).unwrap(), &data[..10]);
 }
 
 #[test]
 fn rejects_an_empty_payload_for_nonempty_output() {
-    assert!(decode(&[], 10).is_err());
+    assert!(decode(&[], 10, CODEC).is_err());
 }
 
 #[test]
 fn rejects_a_truncated_payload() {
     let data = random_bytes(3, 1000);
-    let encoded = encode(&data);
-    assert!(decode(&encoded[..encoded.len() / 2], data.len()).is_err());
+    let encoded = encode(&data, CODEC);
+    assert!(decode(&encoded[..encoded.len() / 2], data.len(), CODEC).is_err());
 }
 
 #[test]
 fn encoding_is_deterministic() {
     let data = random_bytes(5, 1000);
-    assert_eq!(encode(&data), encode(&data));
+    assert_eq!(encode(&data, CODEC), encode(&data, CODEC));
 }
 
 #[test]
