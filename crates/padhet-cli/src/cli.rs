@@ -1,0 +1,71 @@
+//! Command surface.
+//!
+//! Arguments stay minimal until the command that uses them exists. Clap's
+//! default color policy follows the terminal, so redirected output stays plain.
+
+use std::path::PathBuf;
+use std::sync::LazyLock;
+
+use clap::{Args, Parser, Subcommand};
+use padhet_core::format::{FORMAT_MAJOR, FORMAT_MINOR};
+
+/// Archive tool for the .pdh format.
+#[derive(Debug, Parser)]
+#[command(name = "pdh", version = version())]
+pub struct Cli {
+    #[command(subcommand)]
+    pub command: Command,
+}
+
+#[derive(Debug, Subcommand)]
+pub enum Command {
+    /// Create a new archive.
+    #[command(visible_aliases = ["c", "a"])]
+    Create(CreateArgs),
+    /// Extract entries from an archive.
+    #[command(visible_alias = "x")]
+    Extract(ExtractArgs),
+    /// List entries in an archive.
+    #[command(visible_alias = "l")]
+    List(ArchiveArgs),
+    /// Verify archive integrity.
+    #[command(visible_alias = "t")]
+    Test(ArchiveArgs),
+    /// Show archive header and statistics.
+    Info(ArchiveArgs),
+}
+
+#[derive(Debug, Args)]
+pub struct CreateArgs {
+    /// Archive to create.
+    pub archive: PathBuf,
+    /// Paths to store.
+    #[arg(required = true)]
+    pub paths: Vec<PathBuf>,
+}
+
+#[derive(Debug, Args)]
+pub struct ExtractArgs {
+    /// Archive to read.
+    pub archive: PathBuf,
+    /// Entries to extract. Defaults to every entry.
+    pub paths: Vec<PathBuf>,
+}
+
+#[derive(Debug, Args)]
+pub struct ArchiveArgs {
+    /// Archive to read.
+    pub archive: PathBuf,
+}
+
+/// Both versions matter in bug reports: the crate version says which binary
+/// was built, and the format version says what it can read.
+fn version() -> &'static str {
+    static VERSION: LazyLock<String> = LazyLock::new(|| {
+        format!(
+            "{} (format {FORMAT_MAJOR}.{FORMAT_MINOR})",
+            env!("CARGO_PKG_VERSION")
+        )
+    });
+    VERSION.as_str()
+}
