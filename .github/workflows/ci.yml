@@ -54,6 +54,8 @@ jobs:
             max_len: 1048581
           - target: block_round_trip
             max_len: 1048577
+          - target: reader
+            max_len: 1048581
     env:
       CARGO_FUZZ_VERSION: 0.13.2
     steps:

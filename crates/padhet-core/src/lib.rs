@@ -7,4 +7,4 @@ pub mod codec;
 #[cfg(not(fuzzing))]
 mod codec;
 
-pub use codec::Codec;
+pub use codec::{Codec, CodecError};

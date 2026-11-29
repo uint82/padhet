@@ -98,7 +98,7 @@ status.
 ### Phase 2: container
 
 - [x] `.pdh` writer
-- [ ] `.pdh` reader with streaming
+- [x] `.pdh` reader with streaming
 - [ ] Entry index and random access
 - [ ] Metadata: permissions, timestamps, symlinks, hardlinks
 - [ ] Path safety and resource limits
