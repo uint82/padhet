@@ -3,12 +3,14 @@
 mod crc32c;
 mod error;
 mod index;
+mod metadata;
 mod random;
 mod read_error;
 mod reader;
 mod writer;
 
 pub use error::WriteError;
+pub use metadata::Metadata;
 pub use random::{Entry, EntryType, RandomAccessReader};
 pub use read_error::ReadError;
 pub use reader::{ArchiveHeader, Block, Reader};

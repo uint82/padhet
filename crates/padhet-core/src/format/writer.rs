@@ -3,6 +3,7 @@ use std::io::Write;
 
 use super::crc32c::{crc32c, crc32c_parts};
 use super::index::{ENTRY_TYPE_DIRECTORY, ENTRY_TYPE_FILE, EntryRecord, Extent, Index};
+use super::metadata::{Metadata, UNKNOWN_ID};
 use super::{
     ARCHIVE_HEADER_LEN, BLOCK_FLAG_LAST, BLOCK_HEADER_LEN, BLOCK_TYPE_DATA, FILTER_NONE,
     FOOTER_LEN, FORMAT_MAJOR, FORMAT_MINOR, INDEX_CODEC, INDEX_HEADER_LEN, MAGIC, MAX_BLOCK_SIZE,
@@ -11,8 +12,22 @@ use super::{
 use crate::Codec;
 use crate::codec::block;
 
+mod link;
+
 const FILE_MODE: u32 = 0o644;
 const DIRECTORY_MODE: u32 = 0o755;
+const FILE_METADATA: Metadata = Metadata {
+    mode: FILE_MODE,
+    uid: None,
+    gid: None,
+    mtime_ms: 0,
+};
+const DIRECTORY_METADATA: Metadata = Metadata {
+    mode: DIRECTORY_MODE,
+    uid: None,
+    gid: None,
+    mtime_ms: 0,
+};
 
 /// Configuration for a new archive.
 pub struct WriteOptions {
@@ -33,8 +48,9 @@ pub struct WriteOptions {
 /// calling `finish` leaves a truncated archive.
 ///
 /// Paths are stored as given; the caller is responsible for relative UTF-8
-/// paths in NFC form. Metadata is not preserved yet: files use mode 0644,
-/// directories 0755, uid and gid are unknown, and mtimes are zero.
+/// paths in NFC form. The convenience methods use mode 0644 for files, 0755
+/// for directories, unknown owners, and a zero mtime. Use the metadata
+/// variants to store other values.
 pub struct Writer<W: Write> {
     writer: W,
     options: WriteOptions,
@@ -60,37 +76,54 @@ impl<W: Write> Writer<W> {
         Ok(writer)
     }
 
-    /// Adds a regular file, splitting its data into blocks.
+    /// Adds a regular file with default metadata.
     pub fn add_file(&mut self, path: &str, data: &[u8]) -> Result<(), WriteError> {
+        self.add_file_with_metadata(path, data, FILE_METADATA)
+    }
+
+    /// Adds a regular file with explicit metadata, splitting its data into blocks.
+    pub fn add_file_with_metadata(
+        &mut self,
+        path: &str,
+        data: &[u8],
+        metadata: Metadata,
+    ) -> Result<(), WriteError> {
         validate_path(path)?;
+        validate_metadata(metadata)?;
         let extents = self.reserve_extents(data.len())?;
         let entry_id = self.index.add(EntryRecord {
             entry_type: ENTRY_TYPE_FILE,
-            mode: FILE_MODE,
+            metadata,
             path,
             size: data.len() as u64,
+            link_target: None,
             extents: &extents,
         })?;
-        let block_size = self.options.block_size as usize;
-        let block_count = data.len().div_ceil(block_size);
-        for (index, chunk) in data.chunks(block_size).enumerate() {
-            self.write_block(entry_id, chunk, index + 1 == block_count)?;
-        }
-        Ok(())
+        self.write_file_data(entry_id, data)
     }
 
-    /// Adds a directory entry.
+    /// Adds a directory with default metadata.
     pub fn add_directory(&mut self, path: &str) -> Result<(), WriteError> {
+        self.add_directory_with_metadata(path, DIRECTORY_METADATA)
+    }
+
+    /// Adds a directory with explicit metadata.
+    pub fn add_directory_with_metadata(
+        &mut self,
+        path: &str,
+        metadata: Metadata,
+    ) -> Result<(), WriteError> {
         validate_path(path)?;
-        self.index
-            .add(EntryRecord {
-                entry_type: ENTRY_TYPE_DIRECTORY,
-                mode: DIRECTORY_MODE,
-                path,
-                size: 0,
-                extents: &[],
-            })
-            .map(|_| ())
+        validate_metadata(metadata)?;
+        self.index.add(EntryRecord {
+            entry_type: ENTRY_TYPE_DIRECTORY,
+            metadata,
+            path,
+            size: 0,
+            link_target: None,
+            extents: &[],
+        })?;
+        Ok(())
     }
 
     /// Writes the index and footer, flushes, and returns the underlying writer.
@@ -133,6 +166,15 @@ impl<W: Write> Writer<W> {
     fn write_bytes(&mut self, bytes: &[u8]) -> Result<(), WriteError> {
         self.writer.write_all(bytes)?;
         self.offset += bytes.len() as u64;
+        Ok(())
+    }
+
+    fn write_file_data(&mut self, entry_id: u32, data: &[u8]) -> Result<(), WriteError> {
+        let block_size = self.options.block_size as usize;
+        let block_count = data.len().div_ceil(block_size);
+        for (index, chunk) in data.chunks(block_size).enumerate() {
+            self.write_block(entry_id, chunk, index + 1 == block_count)?;
+        }
         Ok(())
     }
 
@@ -194,12 +236,33 @@ impl<W: Write> Writer<W> {
     }
 }
 
-fn validate_path(path: &str) -> Result<(), WriteError> {
-    if path.is_empty() {
-        return Err(WriteError::EmptyPath);
+pub(super) fn validate_metadata(metadata: Metadata) -> Result<(), WriteError> {
+    for (field, id) in [("uid", metadata.uid), ("gid", metadata.gid)] {
+        if id == Some(UNKNOWN_ID) {
+            return Err(WriteError::InvalidMetadata(field));
+        }
     }
-    if path.len() > MAX_PATH_LEN {
-        return Err(WriteError::PathTooLong(path.len()));
+    Ok(())
+}
+
+pub(super) fn validate_path(path: &str) -> Result<(), WriteError> {
+    validate_text(path, WriteError::EmptyPath, WriteError::PathTooLong)
+}
+
+pub(super) fn validate_link(target: &str) -> Result<(), WriteError> {
+    validate_text(target, WriteError::EmptyLink, WriteError::LinkTooLong)
+}
+
+fn validate_text(
+    value: &str,
+    empty: WriteError,
+    too_long: fn(usize) -> WriteError,
+) -> Result<(), WriteError> {
+    if value.is_empty() {
+        return Err(empty);
+    }
+    if value.len() > MAX_PATH_LEN {
+        return Err(too_long(value.len()));
     }
     Ok(())
 }

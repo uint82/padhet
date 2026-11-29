@@ -2,8 +2,9 @@ use std::collections::HashSet;
 
 use super::super::MAX_PATH_LEN;
 use super::super::index::Extent;
+use super::super::metadata::{Metadata, UNKNOWN_ID};
 use super::super::read_error::ReadError;
-use super::super::reader::parse::{u32_at, u64_at};
+use super::super::reader::parse::{i64_at, u32_at, u64_at};
 use super::{Entry, EntryType};
 
 pub(super) const ENTRY_RECORD_FIXED_LEN: usize = 58;
@@ -26,12 +27,18 @@ pub(super) fn parse_record(
     let entry_type = EntryType::from_id(fixed[4])
         .ok_or(ReadError::Invalid("entry type", u64::from(fixed[4])))?;
     validate_entry_flags(fixed[5])?;
+    let metadata = Metadata {
+        mode: u32_at(fixed, 6),
+        uid: optional_id(u32_at(fixed, 10)),
+        gid: optional_id(u32_at(fixed, 14)),
+        mtime_ms: i64_at(fixed, 18),
+    };
     let size = u64_at(fixed, 26);
     if size > i64::MAX as u64 {
         return Err(ReadError::TooLarge("entry size"));
     }
     let path = read_path(strings, u32_at(fixed, 34), u32_at(fixed, 38))?;
-    validate_link(strings, u32_at(fixed, 42), u32_at(fixed, 46))?;
+    let link_target = read_link(entry_type, strings, u32_at(fixed, 42), u32_at(fixed, 46))?;
     let extents_start = offset + ENTRY_RECORD_FIXED_LEN;
     let (extents, extents_end) = parse_extents(records, extents_start, u32_at(fixed, 50))?;
     validate_extents(entry_type, size, &extents)?;
@@ -40,8 +47,10 @@ pub(super) fn parse_record(
         Entry {
             id,
             entry_type,
+            metadata,
             size,
             path,
+            link_target,
             extents,
         },
         next,
@@ -73,28 +82,47 @@ fn validate_entry_flags(flags: u8) -> Result<(), ReadError> {
     Ok(())
 }
 
-fn read_path(strings: &[u8], offset: u32, len: u32) -> Result<String, ReadError> {
-    if len == 0 {
-        return Err(ReadError::Invalid("path length", 0));
-    }
-    if len as usize > MAX_PATH_LEN {
-        return Err(ReadError::TooLarge("path length"));
-    }
-    let bytes = string_slice(strings, offset, len, "path range")?;
-    let path = std::str::from_utf8(bytes)
-        .map_err(|_| ReadError::Invalid("path encoding", u64::from(offset)))?;
-    Ok(path.to_owned())
+fn optional_id(id: u32) -> Option<u32> {
+    (id != UNKNOWN_ID).then_some(id)
 }
 
-fn validate_link(strings: &[u8], offset: u32, len: u32) -> Result<(), ReadError> {
+fn read_path(strings: &[u8], offset: u32, len: u32) -> Result<String, ReadError> {
+    validate_text_len(len, "path length")?;
+    let bytes = string_slice(strings, offset, len, "path range")?;
+    decode_text(bytes, offset, "path encoding")
+}
+
+fn read_link(
+    entry_type: EntryType,
+    strings: &[u8],
+    offset: u32,
+    len: u32,
+) -> Result<Option<String>, ReadError> {
+    if !matches!(entry_type, EntryType::Symlink | EntryType::Hardlink) {
+        if len != 0 {
+            return Err(ReadError::Invalid("link length", u64::from(len)));
+        }
+        return Ok(None);
+    }
+    validate_text_len(len, "link target length")?;
+    let bytes = string_slice(strings, offset, len, "link target range")?;
+    decode_text(bytes, offset, "link target encoding").map(Some)
+}
+
+fn validate_text_len(len: u32, field: &'static str) -> Result<(), ReadError> {
     if len == 0 {
-        return Ok(());
+        return Err(ReadError::Invalid(field, 0));
     }
     if len as usize > MAX_PATH_LEN {
-        return Err(ReadError::TooLarge("link target length"));
+        return Err(ReadError::TooLarge(field));
     }
-    string_slice(strings, offset, len, "link target range")?;
     Ok(())
+}
+
+fn decode_text(bytes: &[u8], offset: u32, field: &'static str) -> Result<String, ReadError> {
+    std::str::from_utf8(bytes)
+        .map(str::to_owned)
+        .map_err(|_| ReadError::Invalid(field, u64::from(offset)))
 }
 
 fn string_slice<'a>(
@@ -141,6 +169,9 @@ fn validate_extents(entry_type: EntryType, size: u64, extents: &[Extent]) -> Res
     if entry_type != EntryType::File {
         if !extents.is_empty() {
             return Err(ReadError::Invalid("extent count", extents.len() as u64));
+        }
+        if matches!(entry_type, EntryType::Symlink | EntryType::Hardlink) && size != 0 {
+            return Err(ReadError::Invalid("entry size", size));
         }
         return Ok(());
     }

@@ -201,6 +201,10 @@ final bytes, and a manifest TLV lists archive level hashes.
 The string table is a byte blob. Offsets are relative to its start. Strings
 are not NUL terminated. Duplicate strings may be shared.
 
+Symlink and hardlink records have size 0 and no extents. Their `link_off` and
+`link_len` fields name a UTF-8 target in the string table. A hardlink target
+names another entry; resolving it is an extraction concern.
+
 ## 8. Footer
 
 | Size | Field | Notes |
