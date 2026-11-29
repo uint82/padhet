@@ -104,6 +104,54 @@ status.
 - [x] Path safety and resource limits
 - [x] Golden format fixtures
 
+### Phase 2.5: CLI and safe extraction
+
+Ship a usable `pdh` before performance work. Each code step is one focused
+pull request.
+
+- [ ] Open an issue to approve the CLI and test dependencies (`clap`,
+  `assert_cmd`, `predicates`, `tempfile`).
+- [ ] Add the CLI skeleton: subcommands, `--help`, `--version`, stdout for
+  data, stderr for diagnostics, TTY-aware color and progress, one error type,
+  and the exit codes from `docs/design/cli.md`.
+- [ ] Add CLI integration tests that run the real binary in temporary
+  directories and assert stdout, stderr, and exit codes.
+- [ ] Add streaming file input to `padhet-core` so `create` does not read whole
+  files into memory.
+- [ ] Add `pdh create`: walk paths, normalize stored paths to NFC, record mode,
+  mtime, uid and gid where available, and link targets, handle directories,
+  files, symlinks, and hardlinks, sort entries, default to balanced mode and
+  defer solid and filters until the writer supports them, refuse to replace an
+  existing archive without an explicit flag, and publish with a temporary file
+  in the destination directory, sync it, and rename.
+- [ ] Add `pdh list`: readable human output and `--json` with stable field
+  names.
+- [ ] Add `pdh info`: header fields, entry count, and total size.
+- [ ] Add `pdh test`: read every entry, verify CRCs, and exit 3 on integrity
+  failure.
+- [ ] Add extraction planning: resolve the extraction root, validate every
+  name and link target, require hardlink targets to name extracted entries,
+  enforce entry count, size, and ratio limits, reject device, FIFO, and socket
+  entries, and check collisions before writing.
+- [ ] Add extraction writes: create directories first, open files with
+  no-follow semantics, create hardlinks after files and symlinks last, publish
+  each file with a temporary file in the target directory plus rename, clean up
+  on failure, and apply mode and mtime with setuid and setgid stripped by
+  default.
+- [ ] Add `pdh extract`: `-C`, `--overwrite never|always|ask`, and `--preserve`.
+  Default to never overwriting.
+- [ ] Add edge case tests: empty archive, spaces and Unicode, absolute and
+  Windows-reserved paths, traversal, symlink and hardlink escape, duplicate
+  entries, overwrite refusal, truncated archive, permissions, partial
+  extraction cleanup, JSON output, TTY-aware progress, stdout/stderr
+  separation, and exit codes.
+- [ ] Document the alpha CLI in the README and mark this phase complete.
+
+Acceptance: `pdh create`, `list`, `extract`, `test`, and `info` work on Linux,
+macOS, and Windows; no path escapes; no silent overwrite; exit codes match
+`docs/design/cli.md`. Encryption, max mode, append, recovery, and threads stay
+out of this phase.
+
 ### Phase 3: performance
 
 - [ ] Balanced mode at zstd -19 parity
