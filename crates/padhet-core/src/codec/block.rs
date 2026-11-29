@@ -1,8 +1,14 @@
-//! Balanced block codec.
+//! Block codec dispatch.
 //!
-//! The payload is a range coded token stream. The decoder needs the raw
-//! length from the block header; the payload itself has no length prefix.
+//! Store mode copies the block. Fast and balanced modes parse it into
+//! literals and matches, then code the tokens with the same adaptive model;
+//! only the parser differs. The decoder needs the raw length from the block
+//! header; the payload has no length prefix.
 
+mod fast;
+mod store;
+
+use crate::codec::Codec;
 use crate::codec::CodecError;
 use crate::codec::match_finder::MatchFinder;
 use crate::codec::optimal_parser::{OptimalParser, Token};
@@ -14,11 +20,26 @@ const MATCH_FINDER_DEPTH: usize = 32;
 const LOOKAHEAD: usize = 64;
 const INITIAL_CAPACITY_LIMIT: usize = 1 << 20;
 
-pub(crate) fn encode(data: &[u8]) -> Vec<u8> {
+pub(crate) fn encode(data: &[u8], codec: Codec) -> Vec<u8> {
+    match codec {
+        Codec::Store => store::encode(data),
+        Codec::Fast => fast::encode(data),
+        Codec::Balanced => encode_balanced(data),
+    }
+}
+
+pub(crate) fn decode(encoded: &[u8], raw_len: usize, codec: Codec) -> Result<Vec<u8>, CodecError> {
+    match codec {
+        Codec::Store => store::decode(encoded, raw_len),
+        Codec::Fast | Codec::Balanced => decode_tokens(encoded, raw_len),
+    }
+}
+
+fn encode_balanced(data: &[u8]) -> Vec<u8> {
     let mut finder = MatchFinder::new(data, WINDOW_SIZE.min(data.len().max(1)), MATCH_FINDER_DEPTH);
-    let mut model = TokenModel::new();
     let mut tokens = Vec::new();
     {
+        let model = TokenModel::new();
         let prices = TokenPrices::new(&model, data);
         OptimalParser::new(
             data,
@@ -28,16 +49,21 @@ pub(crate) fn encode(data: &[u8]) -> Vec<u8> {
         )
         .parse(&mut tokens);
     }
+    encode_tokens(data, &tokens)
+}
+
+fn encode_tokens(data: &[u8], tokens: &[Token]) -> Vec<u8> {
+    let mut model = TokenModel::new();
     let mut encoder = Encoder::new();
     let mut position = 0;
-    for token in tokens {
+    for &token in tokens {
         model.encode(&mut encoder, token, position, data);
         position += token.len();
     }
     encoder.finish()
 }
 
-pub(crate) fn decode(encoded: &[u8], raw_len: usize) -> Result<Vec<u8>, CodecError> {
+fn decode_tokens(encoded: &[u8], raw_len: usize) -> Result<Vec<u8>, CodecError> {
     let mut decoder = Decoder::new(encoded)?;
     let mut model = TokenModel::new();
     let mut output = Vec::with_capacity(raw_len.min(INITIAL_CAPACITY_LIMIT));
