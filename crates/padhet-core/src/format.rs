@@ -33,9 +33,13 @@ pub const MAX_TLV_LEN: u32 = 16 * 1024 * 1024;
 /// Maximum metadata TLVs per entry.
 pub const MAX_XATTR_COUNT: u32 = 65_535;
 
+/// Major version of the `.pdh` format this crate reads and writes.
+pub const FORMAT_MAJOR: u16 = 0;
+
+/// Minor version of the `.pdh` format this crate reads and writes.
+pub const FORMAT_MINOR: u16 = 1;
+
 const MAGIC: [u8; 8] = [0x50, 0x44, 0x48, 0x89, 0x0d, 0x0a, 0x1a, 0x0a];
-const FORMAT_MAJOR: u16 = 0;
-const FORMAT_MINOR: u16 = 1;
 const METADATA_VERSION: u8 = 1;
 const PREAMBLE_LEN: usize = 32;
 const ARCHIVE_HEADER_LEN: usize = 36;
