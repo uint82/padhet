@@ -5,7 +5,7 @@
 //! positions with the same four byte hash and walks it closest first.
 
 pub(crate) const MIN_MATCH_LEN: u32 = 4;
-const MAX_MATCH_LEN: u32 = 273;
+pub(crate) const MAX_MATCH_LEN: u32 = 273;
 const HASH_BYTES: usize = MIN_MATCH_LEN as usize;
 const WORD_BYTES: usize = 8;
 const HASH_MULTIPLIER: u32 = 0x9E37_79B1;

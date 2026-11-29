@@ -21,8 +21,9 @@ pub(crate) trait PriceModel {
     /// Price of coding `byte` as a literal at `position`.
     fn price_literal(&self, position: usize, byte: u8) -> u32;
 
-    /// Price of coding a match of `length` bytes at `distance` bytes back.
-    fn price_match(&self, length: u32, distance: u32) -> u32;
+    /// Price of coding a match of `length` bytes at `distance` bytes back,
+    /// starting at `position`.
+    fn price_match(&self, position: usize, length: u32, distance: u32) -> u32;
 }
 
 /// One step of the parsed stream.
@@ -223,7 +224,7 @@ where
             // shorter lengths at least as cheaply; only the new lengths need
             // this distance.
             for next_length in covered + 1..=length {
-                let price = prices.price_match(next_length, matched.distance);
+                let price = prices.price_match(position, next_length, matched.distance);
                 let token = Token::Match {
                     length: next_length,
                     distance: matched.distance,

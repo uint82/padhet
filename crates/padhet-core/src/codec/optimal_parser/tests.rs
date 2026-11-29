@@ -15,7 +15,7 @@ impl PriceModel for UnitPrices {
         LITERAL_PRICE
     }
 
-    fn price_match(&self, length: u32, distance: u32) -> u32 {
+    fn price_match(&self, _position: usize, length: u32, distance: u32) -> u32 {
         MATCH_BASE_PRICE + length + distance / DISTANCE_PRICE_DIVISOR
     }
 }
@@ -27,7 +27,7 @@ impl PriceModel for LongMatchPenalty {
         LITERAL_PRICE
     }
 
-    fn price_match(&self, length: u32, _distance: u32) -> u32 {
+    fn price_match(&self, _position: usize, length: u32, _distance: u32) -> u32 {
         length * length + MATCH_BASE_PRICE
     }
 }
@@ -39,7 +39,7 @@ impl PriceModel for ExpensiveMatches {
         CHEAP_LITERAL
     }
 
-    fn price_match(&self, _length: u32, _distance: u32) -> u32 {
+    fn price_match(&self, _position: usize, _length: u32, _distance: u32) -> u32 {
         EXPENSIVE_MATCH
     }
 }
