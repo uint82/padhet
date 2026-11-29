@@ -100,7 +100,7 @@ status.
 - [x] `.pdh` writer
 - [x] `.pdh` reader with streaming
 - [x] Entry index and random access
-- [ ] Metadata: permissions, timestamps, symlinks, hardlinks
+- [x] Metadata: permissions, timestamps, symlinks, hardlinks
 - [ ] Path safety and resource limits
 - [ ] Golden format fixtures
 
