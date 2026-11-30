@@ -7,6 +7,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use serde::Serialize;
 use thiserror::Error;
 
+use crate::context::Context;
 use crate::format::format_bytes;
 use crate::tool::{History, Tool};
 
@@ -50,6 +51,8 @@ pub struct Report {
     pub os: &'static str,
     pub arch: &'static str,
     #[serde(flatten)]
+    pub context: Context,
+    #[serde(flatten)]
     pub settings: Settings,
     pub tools: Vec<ToolReport>,
     pub results: Vec<ResultRow>,
@@ -70,12 +73,18 @@ impl ToolReport {
 }
 
 impl Report {
-    pub fn new(settings: Settings, tools: Vec<ToolReport>, results: Vec<ResultRow>) -> Self {
+    pub fn new(
+        settings: Settings,
+        context: Context,
+        tools: Vec<ToolReport>,
+        results: Vec<ResultRow>,
+    ) -> Self {
         Self {
             schema: SCHEMA_VERSION,
             generated_at_unix: unix_time(),
             os: std::env::consts::OS,
             arch: std::env::consts::ARCH,
+            context,
             settings,
             tools,
             results,
@@ -105,6 +114,8 @@ impl Report {
             "Generated at Unix time {} on {}/{}.",
             self.generated_at_unix, self.os, self.arch
         )?;
+        writeln!(f, "Command: `{}`", self.context.command_line)?;
+        writeln!(f, "Hardware: {}.", self.context.hardware.summary())?;
         writeln!(
             f,
             "Runs: {}, warmup: {}.",
@@ -193,10 +204,24 @@ pub enum ReportError {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::hardware::Hardware;
+
+    fn sample_context() -> Context {
+        Context {
+            command_line: "cargo xtask bench --corpus calgary".to_owned(),
+            hardware: Hardware {
+                cpu: Some("Example CPU".to_owned()),
+                logical_cores: 8,
+                memory_bytes: Some(16 * 1024 * 1024 * 1024),
+                kernel: Some("6.1.0".to_owned()),
+            },
+        }
+    }
 
     fn sample() -> Report {
         Report::new(
             Settings { runs: 3, warmup: 1 },
+            sample_context(),
             vec![ToolReport {
                 name: "pdh".to_owned(),
                 version: "pdh 0.1.0 (format 0.1)".to_owned(),
@@ -266,8 +291,39 @@ mod tests {
 
     #[test]
     fn markdown_without_summaries_has_no_summary_heading() {
-        let report = Report::new(Settings { runs: 1, warmup: 0 }, Vec::new(), Vec::new());
+        let report = Report::new(
+            Settings { runs: 1, warmup: 0 },
+            sample_context(),
+            Vec::new(),
+            Vec::new(),
+        );
         assert!(!report.to_string().contains("## Corpus summary"));
+    }
+
+    #[test]
+    fn markdown_has_the_command_line() {
+        assert!(
+            sample()
+                .to_string()
+                .contains("Command: `cargo xtask bench --corpus calgary`")
+        );
+    }
+
+    #[test]
+    fn markdown_has_the_hardware_summary() {
+        assert!(
+            sample()
+                .to_string()
+                .contains("Example CPU, 8 logical cores, 16.0 GiB, kernel 6.1.0")
+        );
+    }
+
+    #[test]
+    fn json_has_the_run_context() {
+        let json = serde_json::to_value(sample()).expect("json");
+        assert_eq!(json["command_line"], "cargo xtask bench --corpus calgary");
+        assert_eq!(json["hardware"]["logical_cores"], 8);
+        assert_eq!(json["hardware"]["kernel"], "6.1.0");
     }
 
     #[test]

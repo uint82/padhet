@@ -3,6 +3,7 @@ use std::io::{self, BufReader, Read};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
+use crate::context::Context;
 use crate::corpus::CORPUS_DIR;
 use crate::manifest::{Corpus, Manifest};
 use crate::pdh;
@@ -40,6 +41,7 @@ pub fn run(root: &Path, manifest: &Manifest, options: &Options) -> Result<Report
         runs: options.runs,
         warmup: options.warmup,
     };
+    let context = Context::current();
     let benchmark = Benchmark { root, settings };
     let mut results = Vec::new();
 
@@ -66,7 +68,7 @@ pub fn run(root: &Path, manifest: &Manifest, options: &Options) -> Result<Report
         .map(|(tool, version)| ToolReport::from_tool(&tool, version))
         .collect();
     let summaries = summary::summarize(&results);
-    Ok(Report::new(settings, tools, results).with_summaries(summaries))
+    Ok(Report::new(settings, context, tools, results).with_summaries(summaries))
 }
 
 struct Benchmark<'a> {
