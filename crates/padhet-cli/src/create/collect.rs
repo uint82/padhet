@@ -1,5 +1,10 @@
 //! Source discovery and portable path mapping for `pdh create`.
+//!
+//! Relative inputs keep their spelling under the working directory. Absolute
+//! inputs are stored under their common parent, so an archive never records a
+//! host-specific root. Stored paths are NFC and use `/` as the separator.
 
+use std::collections::HashMap;
 use std::ffi::OsStr;
 use std::fs::{self, Metadata as FsMetadata};
 use std::path::{Component, Path, PathBuf};
@@ -15,10 +20,15 @@ pub(super) struct Entry {
     pub(super) path: String,
     pub(super) source: PathBuf,
     pub(super) is_dir: bool,
+    pub(super) symlink: Option<String>,
     pub(super) metadata: Metadata,
 }
 
-pub(super) fn collect(inputs: &[PathBuf], cwd: &Path) -> Result<Vec<Entry>, CliError> {
+pub(super) fn collect(
+    inputs: &[PathBuf],
+    cwd: &Path,
+    skip: Option<&Path>,
+) -> Result<Vec<Entry>, CliError> {
     let absolute = inputs
         .iter()
         .map(|path| absolute_input(path, cwd))
@@ -26,12 +36,13 @@ pub(super) fn collect(inputs: &[PathBuf], cwd: &Path) -> Result<Vec<Entry>, CliE
     let root = archive_root(cwd, &absolute, inputs.iter().all(|path| path.is_relative()))?;
     let mut collector = Collector {
         entries: Vec::new(),
+        seen: HashMap::new(),
+        skip,
     };
     for path in &absolute {
         collector.walk(path, &stored_path(&root, path)?)?;
     }
     collector.entries.sort_by(|a, b| a.path.cmp(&b.path));
-    collector.entries.dedup_by(|a, b| a.path == b.path);
     Ok(collector.entries)
 }
 
@@ -65,6 +76,7 @@ pub(super) fn archive_root(
         .first()
         .ok_or_else(|| CliError::General("no input paths".into()))?;
     let mut root = first.parent().unwrap_or(first).to_path_buf();
+    // Climb until every input lives under the same ancestor.
     while inputs
         .iter()
         .any(|path| path == &root || !path.starts_with(&root))
@@ -121,22 +133,39 @@ fn non_utf8(path: &Path) -> CliError {
     CliError::Unsupported(format!("path is not valid UTF-8: {}", path.display()))
 }
 
-struct Collector {
+struct Collector<'a> {
     entries: Vec<Entry>,
+    seen: HashMap<String, PathBuf>,
+    skip: Option<&'a Path>,
 }
 
-impl Collector {
+impl Collector<'_> {
     fn walk(&mut self, path: &Path, stored: &str) -> Result<(), CliError> {
+        if self.skip == Some(path) {
+            return Ok(());
+        }
         let metadata = fs::symlink_metadata(path)?;
+        if metadata.is_symlink() {
+            // Store the link itself; following it would change what the archive means.
+            let target = fs::read_link(path)?;
+            let target = target
+                .to_str()
+                .ok_or_else(|| non_utf8(&target))?
+                .nfc()
+                .collect();
+            self.add(stored, path, false, Some(target), &metadata)?;
+            return Ok(());
+        }
         if metadata.is_dir() {
+            // The archive root has no entry of its own, only children.
             if !stored.is_empty() {
-                self.add(stored, path, true, &metadata)?;
+                self.add(stored, path, true, None, &metadata)?;
             }
             self.walk_children(path, stored)?;
             return Ok(());
         }
         if metadata.is_file() {
-            self.add(stored, path, false, &metadata)?;
+            self.add(stored, path, false, None, &metadata)?;
             return Ok(());
         }
         eprintln!("pdh: skipping special file: {}", path.display());
@@ -144,12 +173,10 @@ impl Collector {
     }
 
     fn walk_children(&mut self, path: &Path, stored: &str) -> Result<(), CliError> {
-        let mut children = fs::read_dir(path)?.collect::<Result<Vec<_>, _>>()?;
-        children.sort_by_key(|entry| entry.file_name());
-        for child in children {
-            let child_path = child.path();
+        for child in fs::read_dir(path)? {
+            let child = child?;
             let child_stored = child_stored(stored, &child.file_name())?;
-            self.walk(&child_path, &child_stored)?;
+            self.walk(&child.path(), &child_stored)?;
         }
         Ok(())
     }
@@ -159,15 +186,36 @@ impl Collector {
         stored: &str,
         source: &Path,
         is_dir: bool,
+        symlink: Option<String>,
         metadata: &FsMetadata,
     ) -> Result<(), CliError> {
+        let key = duplicate_key(stored);
+        if let Some(existing) = self.seen.get(&key) {
+            if existing == source {
+                return Ok(());
+            }
+            return Err(CliError::General(format!(
+                "duplicate archive path after normalization: {stored}"
+            )));
+        }
+        self.seen.insert(key, source.to_path_buf());
         self.entries.push(Entry {
             path: stored.to_owned(),
             source: source.to_path_buf(),
             is_dir,
+            symlink,
             metadata: portable_metadata(metadata)?,
         });
         Ok(())
+    }
+}
+
+fn duplicate_key(path: &str) -> String {
+    // Windows ignores case, so two names that differ only by case are one file.
+    if cfg!(windows) {
+        path.to_lowercase()
+    } else {
+        path.to_owned()
     }
 }
 
