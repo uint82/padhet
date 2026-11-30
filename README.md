@@ -202,7 +202,7 @@ speed. Each code change is one pull request.
   block size and history semantics; add per-corpus aggregate ratio,
   per-file geometric mean, and worst file; record command line, versions,
   and hardware.
-- [ ] `pdh create --block-size`: expose the existing header field (default
+- [x] `pdh create --block-size`: expose the existing header field (default
   8 MiB, max 64 MiB). Do not reuse `--solid-size`; it is a different setting.
 - [ ] Whole-file gap report at 8, 32, and 64 MiB on Silesia and enwik8.
   Record payload ratio, worst file, encode and decode speed, peak memory,
