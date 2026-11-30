@@ -116,7 +116,7 @@ pull request.
   and the exit codes from `docs/design/cli.md`.
 - [x] Add CLI integration tests that run the real binary in temporary
   directories and assert stdout, stderr, and exit codes.
-- [ ] Add streaming file input to `padhet-core` so `create` does not read whole
+- [x] Add streaming file input to `padhet-core` so `create` does not read whole
   files into memory.
 - [ ] Add `pdh create`: walk paths, normalize stored paths to NFC, record mode,
   mtime, uid and gid where available, and link targets, handle directories,
