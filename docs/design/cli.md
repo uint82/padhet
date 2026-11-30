@@ -119,8 +119,9 @@ Info reads the header and index only. Data blocks are not verified; use
 
 ## 9. test
 
-Reads every block, verifies AEAD tags and CRC32C, and reports the first
-failure with block and entry context. Exit code 3 on integrity failure.
+Reads every entry and verifies the header, footer, index, and block CRC32C
+values, and reports the first failure with block and entry context. Prints
+nothing on success. Exit code 3 on integrity failure.
 
 ## 10. Exit codes
 

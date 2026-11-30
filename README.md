@@ -127,7 +127,7 @@ pull request.
 - [x] Add `pdh list`: readable human output and `--json` with stable field
   names.
 - [x] Add `pdh info`: header fields, entry count, and total size.
-- [ ] Add `pdh test`: read every entry, verify CRCs, and exit 3 on integrity
+- [x] Add `pdh test`: read every entry, verify CRCs, and exit 3 on integrity
   failure.
 - [ ] Add extraction planning: resolve the extraction root, validate every
   name and link target, require hardlink targets to name extracted entries,
