@@ -78,7 +78,8 @@ fn subcommand_help_exits_zero_without_required_arguments() {
         .args(["create", "--help"])
         .assert()
         .success()
-        .stdout(predicate::str::contains("Usage: pdh create"))
+        .stdout(predicate::str::contains("Usage:"))
+        .stdout(predicate::str::contains("<ARCHIVE> <PATHS>..."))
         .stderr(predicate::str::is_empty());
 }
 
