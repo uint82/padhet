@@ -16,14 +16,13 @@ use crate::codec::entropy::BitModel;
 use crate::codec::match_finder::{MAX_MATCH_LEN, MIN_MATCH_LEN};
 use crate::codec::optimal_parser::Token;
 use crate::codec::range::{Decoder, Encoder};
+use crate::codec::state::{CoderState, STATES};
 
 use self::distance::DistanceModel;
 use self::length::LengthModel;
 use self::literal::LiteralModel;
 
-const STATES: usize = 12;
 const POS_STATES: usize = 4;
-const REPS: usize = 4;
 
 pub(crate) struct TokenModel {
     is_match: [[BitModel; POS_STATES]; STATES],
@@ -36,8 +35,7 @@ pub(crate) struct TokenModel {
     len: LengthModel,
     rep_len: LengthModel,
     distance: DistanceModel,
-    state: usize,
-    reps: [u32; REPS],
+    state: CoderState,
 }
 
 impl TokenModel {
@@ -53,8 +51,7 @@ impl TokenModel {
             len: LengthModel::new(),
             rep_len: LengthModel::new(),
             distance: DistanceModel::new(),
-            state: 0,
-            reps: [1; REPS],
+            state: CoderState::new(),
         }
     }
 
@@ -66,28 +63,27 @@ impl TokenModel {
         data: &[u8],
     ) {
         let pos_state = position & (POS_STATES - 1);
+        let state = self.state.state;
         match token {
             Token::Literal(byte) => {
-                self.is_match[self.state][pos_state].encode(encoder, false);
+                self.is_match[state][pos_state].encode(encoder, false);
                 self.literal
-                    .encode(encoder, position, data, byte, self.state, self.reps[0]);
-                self.state = literal_next_state(self.state);
+                    .encode(encoder, position, data, byte, state, self.state.reps[0]);
+                self.state = self.state.after_literal();
             }
             Token::Match { length, distance } => {
                 debug_assert!((MIN_MATCH_LEN..=MAX_MATCH_LEN).contains(&length));
                 debug_assert!(distance > 0 && distance as usize <= position);
-                self.is_match[self.state][pos_state].encode(encoder, true);
-                if let Some(rep) = self.find_rep(distance) {
-                    self.is_rep[self.state].encode(encoder, true);
+                self.is_match[state][pos_state].encode(encoder, true);
+                if let Some(rep) = self.state.find_rep(distance) {
+                    self.is_rep[state].encode(encoder, true);
                     self.encode_rep(encoder, pos_state, rep, length);
-                    self.rotate_rep(rep);
-                    self.state = rep_next_state(self.state);
+                    self.state = self.state.after_rep(rep);
                 } else {
-                    self.is_rep[self.state].encode(encoder, false);
+                    self.is_rep[state].encode(encoder, false);
                     self.len.encode(encoder, pos_state, length - MIN_MATCH_LEN);
                     self.distance.encode(encoder, length, distance);
-                    self.push_rep(distance);
-                    self.state = match_next_state(self.state);
+                    self.state = self.state.after_match(distance);
                 }
             }
         }
@@ -100,21 +96,21 @@ impl TokenModel {
     ) -> Result<Token, CodecError> {
         let position = output.len();
         let pos_state = position & (POS_STATES - 1);
-        if !self.is_match[self.state][pos_state].decode(decoder)? {
+        let state = self.state.state;
+        if !self.is_match[state][pos_state].decode(decoder)? {
             let byte = self
                 .literal
-                .decode(decoder, output, self.state, self.reps[0])?;
-            self.state = literal_next_state(self.state);
+                .decode(decoder, output, state, self.state.reps[0])?;
+            self.state = self.state.after_literal();
             return Ok(Token::Literal(byte));
         }
-        if self.is_rep[self.state].decode(decoder)? {
+        if self.is_rep[state].decode(decoder)? {
             let (rep, length) = self.decode_rep(decoder, pos_state)?;
-            self.rotate_rep(rep);
-            let distance = self.reps[0];
+            self.state = self.state.after_rep(rep);
+            let distance = self.state.reps[0];
             if distance as usize > position {
                 return Err(CodecError::InvalidDistance);
             }
-            self.state = rep_next_state(self.state);
             return Ok(Token::Match { length, distance });
         }
         let length = self.len.decode(decoder, pos_state)? + MIN_MATCH_LEN;
@@ -125,22 +121,22 @@ impl TokenModel {
         if distance as usize > position {
             return Err(CodecError::InvalidDistance);
         }
-        self.push_rep(distance);
-        self.state = match_next_state(self.state);
+        self.state = self.state.after_match(distance);
         Ok(Token::Match { length, distance })
     }
 
     fn encode_rep(&mut self, encoder: &mut Encoder, pos_state: usize, rep: usize, length: u32) {
+        let state = self.state.state;
         if rep == 0 {
-            self.is_rep_g0[self.state].encode(encoder, false);
-            self.is_rep0_long[self.state][pos_state].encode(encoder, true);
+            self.is_rep_g0[state].encode(encoder, false);
+            self.is_rep0_long[state][pos_state].encode(encoder, true);
         } else {
-            self.is_rep_g0[self.state].encode(encoder, true);
+            self.is_rep_g0[state].encode(encoder, true);
             if rep == 1 {
-                self.is_rep_g1[self.state].encode(encoder, false);
+                self.is_rep_g1[state].encode(encoder, false);
             } else {
-                self.is_rep_g1[self.state].encode(encoder, true);
-                self.is_rep_g2[self.state].encode(encoder, rep == 3);
+                self.is_rep_g1[state].encode(encoder, true);
+                self.is_rep_g2[state].encode(encoder, rep == 3);
             }
         }
         self.rep_len
@@ -152,14 +148,15 @@ impl TokenModel {
         decoder: &mut Decoder<'_>,
         pos_state: usize,
     ) -> Result<(usize, u32), CodecError> {
-        let rep = if !self.is_rep_g0[self.state].decode(decoder)? {
-            if !self.is_rep0_long[self.state][pos_state].decode(decoder)? {
+        let state = self.state.state;
+        let rep = if !self.is_rep_g0[state].decode(decoder)? {
+            if !self.is_rep0_long[state][pos_state].decode(decoder)? {
                 return Err(CodecError::InvalidToken);
             }
             0
-        } else if !self.is_rep_g1[self.state].decode(decoder)? {
+        } else if !self.is_rep_g1[state].decode(decoder)? {
             1
-        } else if !self.is_rep_g2[self.state].decode(decoder)? {
+        } else if !self.is_rep_g2[state].decode(decoder)? {
             2
         } else {
             3
@@ -171,42 +168,9 @@ impl TokenModel {
         Ok((rep, length))
     }
 
-    fn find_rep(&self, distance: u32) -> Option<usize> {
-        self.reps.iter().position(|&rep| rep == distance)
+    pub(crate) fn state(&self) -> CoderState {
+        self.state
     }
-
-    fn rotate_rep(&mut self, rep: usize) {
-        let distance = self.reps[rep];
-        for index in (1..=rep).rev() {
-            self.reps[index] = self.reps[index - 1];
-        }
-        self.reps[0] = distance;
-    }
-
-    fn push_rep(&mut self, distance: u32) {
-        self.reps[3] = self.reps[2];
-        self.reps[2] = self.reps[1];
-        self.reps[1] = self.reps[0];
-        self.reps[0] = distance;
-    }
-}
-
-fn literal_next_state(state: usize) -> usize {
-    if state < 4 {
-        0
-    } else if state < 10 {
-        state - 3
-    } else {
-        state - 6
-    }
-}
-
-fn match_next_state(state: usize) -> usize {
-    if state < 7 { 7 } else { 10 }
-}
-
-fn rep_next_state(state: usize) -> usize {
-    if state < 7 { 8 } else { 11 }
 }
 
 #[cfg(test)]

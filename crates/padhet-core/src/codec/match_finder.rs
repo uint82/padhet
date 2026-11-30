@@ -1,8 +1,7 @@
-//! LZ77 hash-chain match finder.
+//! LZ77 match finders.
 //!
-//! Positions must be passed to [`MatchFinder::find`] or [`MatchFinder::skip`]
-//! exactly once, in increasing order. The finder keeps a chain of earlier
-//! positions with the same four byte hash and walks it closest first.
+//! Positions must be passed exactly once, in increasing order. Fast mode
+//! uses a hash chain; balanced mode uses a binary tree.
 
 pub(crate) const MIN_MATCH_LEN: u32 = 4;
 pub(crate) const MAX_MATCH_LEN: u32 = 273;
@@ -12,6 +11,10 @@ const HASH_MULTIPLIER: u32 = 0x9E37_79B1;
 const MIN_HASH_BITS: u32 = 10;
 const MAX_HASH_BITS: u32 = 24;
 const NIL: u32 = u32::MAX;
+
+mod binary_tree;
+
+pub(crate) use binary_tree::BinaryTreeFinder;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct Match {
@@ -112,32 +115,53 @@ impl<'a> MatchFinder<'a> {
     }
 
     fn max_len(&self, position: usize) -> u32 {
-        let remaining = self.data.len() - position;
-        remaining.min(MAX_MATCH_LEN as usize) as u32
+        max_match_len(self.data.len(), position)
     }
 
     fn hash(&self, position: usize) -> usize {
-        let bytes = &self.data[position..position + HASH_BYTES];
-        let word = u32::from_le_bytes(bytes.try_into().expect("hash window is four bytes"));
-        (word.wrapping_mul(HASH_MULTIPLIER) >> (u32::BITS - self.hash_bits)) as usize
+        hash_at(self.data, position, self.hash_bits)
     }
 
     fn match_len(&self, candidate: usize, position: usize, max_len: u32) -> u32 {
-        let limit = max_len as usize;
-        let mut length = 0;
-        while length + WORD_BYTES <= limit {
-            let difference =
-                read_word(self.data, candidate + length) ^ read_word(self.data, position + length);
-            if difference != 0 {
-                return (length + (difference.trailing_zeros() / 8) as usize) as u32;
-            }
-            length += WORD_BYTES;
-        }
-        while length < limit && self.data[candidate + length] == self.data[position + length] {
-            length += 1;
-        }
-        length as u32
+        match_length(self.data, candidate, position, max_len as usize)
     }
+}
+
+/// Length of the common prefix at `first` and `second`, up to `limit` bytes.
+///
+/// `first` must be the earlier position, so the limit also fits the later
+/// slice. Comparing eight bytes at a time keeps long repeats cheap.
+pub(crate) fn match_length(data: &[u8], first: usize, second: usize, limit: usize) -> u32 {
+    match_length_from(data, first, second, 0, limit)
+}
+
+/// Common prefix length when the first `start` bytes are already known equal.
+fn match_length_from(data: &[u8], first: usize, second: usize, start: usize, limit: usize) -> u32 {
+    debug_assert!(first < second);
+    let limit = limit.min(data.len() - second);
+    let mut length = start.min(limit);
+    while length + WORD_BYTES <= limit {
+        let difference = read_word(data, first + length) ^ read_word(data, second + length);
+        if difference != 0 {
+            return (length + (difference.trailing_zeros() / 8) as usize) as u32;
+        }
+        length += WORD_BYTES;
+    }
+    while length < limit && data[first + length] == data[second + length] {
+        length += 1;
+    }
+    length as u32
+}
+
+fn max_match_len(data_len: usize, position: usize) -> u32 {
+    let remaining = data_len - position;
+    remaining.min(MAX_MATCH_LEN as usize) as u32
+}
+
+fn hash_at(data: &[u8], position: usize, hash_bits: u32) -> usize {
+    let bytes = &data[position..position + HASH_BYTES];
+    let word = u32::from_le_bytes(bytes.try_into().expect("hash window is four bytes"));
+    (word.wrapping_mul(HASH_MULTIPLIER) >> (u32::BITS - hash_bits)) as usize
 }
 
 fn hash_bits_for(buffer_size: usize) -> u32 {

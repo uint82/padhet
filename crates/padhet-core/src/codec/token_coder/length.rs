@@ -17,6 +17,8 @@ const MID_SYMBOLS: u32 = 1 << MID_BITS;
 const HIGH_SYMBOLS: u32 = 1 << HIGH_BITS;
 const SYMBOL_COUNT: u32 = LOW_SYMBOLS * 2 + HIGH_SYMBOLS;
 
+pub(super) type LengthPrices = [[u32; SYMBOL_COUNT as usize]; POS_STATES];
+
 pub(super) struct LengthModel {
     choice: BitModel,
     choice2: BitModel,
@@ -67,7 +69,13 @@ impl LengthModel {
         }
     }
 
-    pub(super) fn price(&self, pos_state: usize, symbol: u32) -> u32 {
+    pub(super) fn price_table(&self) -> LengthPrices {
+        std::array::from_fn(|pos_state| {
+            std::array::from_fn(|symbol| self.price(pos_state, symbol as u32))
+        })
+    }
+
+    fn price(&self, pos_state: usize, symbol: u32) -> u32 {
         if symbol < LOW_SYMBOLS {
             self.choice.price(false) + self.low[pos_state].price(symbol)
         } else if symbol < LOW_SYMBOLS + MID_SYMBOLS {

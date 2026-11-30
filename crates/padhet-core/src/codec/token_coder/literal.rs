@@ -58,8 +58,20 @@ impl LiteralModel {
         }
     }
 
-    pub(super) fn price(&self, position: usize, data: &[u8], byte: u8) -> u32 {
-        price(&self.contexts[context(data, position)], byte)
+    pub(super) fn price(
+        &self,
+        position: usize,
+        data: &[u8],
+        byte: u8,
+        state: usize,
+        rep0: u32,
+    ) -> u32 {
+        let models = &self.contexts[context(data, position)];
+        if state >= MATCHED_STATE && rep0 as usize <= position {
+            matched_price(models, byte, data[position - rep0 as usize])
+        } else {
+            price(models, byte)
+        }
     }
 }
 
@@ -137,6 +149,22 @@ fn price(models: &[BitModel; MODELS], byte: u8) -> u32 {
         let bit = (symbol >> 7) & 1 != 0;
         price += models[(symbol >> 8) as usize].price(bit);
         symbol <<= 1;
+    }
+    price
+}
+
+fn matched_price(models: &[BitModel; MODELS], byte: u8, match_byte: u8) -> u32 {
+    let mut symbol = 0x100 | u32::from(byte);
+    let mut offset = 0x100;
+    let mut match_byte = u32::from(match_byte);
+    let mut price = 0;
+    while symbol < 0x10000 {
+        match_byte <<= 1;
+        let index = offset + (match_byte & offset) + (symbol >> 8);
+        let bit = (symbol >> 7) & 1 != 0;
+        symbol <<= 1;
+        offset &= !(match_byte ^ symbol);
+        price += models[index as usize].price(bit);
     }
     price
 }

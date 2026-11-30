@@ -1,5 +1,6 @@
 use super::{OptimalParser, PriceModel, Token};
 use crate::codec::match_finder::{Match, MatchFinder};
+use crate::codec::state::CoderState;
 
 const LITERAL_PRICE: u32 = 8;
 const MATCH_BASE_PRICE: u32 = 4;
@@ -11,11 +12,11 @@ const LOOKAHEAD: usize = 64;
 struct UnitPrices;
 
 impl PriceModel for UnitPrices {
-    fn price_literal(&self, _position: usize, _byte: u8) -> u32 {
+    fn price_literal(&self, _position: usize, _byte: u8, _state: CoderState) -> u32 {
         LITERAL_PRICE
     }
 
-    fn price_match(&self, _position: usize, length: u32, distance: u32) -> u32 {
+    fn price_match(&self, _position: usize, length: u32, distance: u32, _state: CoderState) -> u32 {
         MATCH_BASE_PRICE + length + distance / DISTANCE_PRICE_DIVISOR
     }
 }
@@ -23,11 +24,17 @@ impl PriceModel for UnitPrices {
 struct LongMatchPenalty;
 
 impl PriceModel for LongMatchPenalty {
-    fn price_literal(&self, _position: usize, _byte: u8) -> u32 {
+    fn price_literal(&self, _position: usize, _byte: u8, _state: CoderState) -> u32 {
         LITERAL_PRICE
     }
 
-    fn price_match(&self, _position: usize, length: u32, _distance: u32) -> u32 {
+    fn price_match(
+        &self,
+        _position: usize,
+        length: u32,
+        _distance: u32,
+        _state: CoderState,
+    ) -> u32 {
         length * length + MATCH_BASE_PRICE
     }
 }
@@ -35,11 +42,17 @@ impl PriceModel for LongMatchPenalty {
 struct ExpensiveMatches;
 
 impl PriceModel for ExpensiveMatches {
-    fn price_literal(&self, _position: usize, _byte: u8) -> u32 {
+    fn price_literal(&self, _position: usize, _byte: u8, _state: CoderState) -> u32 {
         CHEAP_LITERAL
     }
 
-    fn price_match(&self, _position: usize, _length: u32, _distance: u32) -> u32 {
+    fn price_match(
+        &self,
+        _position: usize,
+        _length: u32,
+        _distance: u32,
+        _state: CoderState,
+    ) -> u32 {
         EXPENSIVE_MATCH
     }
 }
@@ -49,8 +62,13 @@ where
     P: PriceModel,
     F: FnMut(usize, &mut Vec<Match>),
 {
+    let mut parser = OptimalParser::new(data, provide, lookahead);
     let mut tokens = Vec::new();
-    OptimalParser::new(data, prices, provide, lookahead).parse(&mut tokens);
+    let mut batch = Vec::new();
+    while !parser.is_done() {
+        parser.parse_batch(prices, CoderState::new(), &mut batch);
+        tokens.extend_from_slice(&batch);
+    }
     tokens
 }
 
@@ -73,6 +91,16 @@ fn expand_tokens(tokens: &[Token], data: &[u8]) -> Vec<u8> {
 fn empty_input_parses_to_no_tokens() {
     let tokens = parse_with(b"", &UnitPrices, |_position, _matches| {}, LOOKAHEAD);
     assert!(tokens.is_empty());
+}
+
+#[test]
+fn a_batch_without_matches_covers_the_whole_lookahead() {
+    let data = vec![b'a'; 3 * LOOKAHEAD];
+    let mut parser = OptimalParser::new(&data, |_position, _matches| {}, LOOKAHEAD);
+    let mut batch = Vec::new();
+    parser.parse_batch(&UnitPrices, CoderState::new(), &mut batch);
+    let covered: usize = batch.iter().map(|token| token.len()).sum();
+    assert_eq!(covered, LOOKAHEAD);
 }
 
 #[test]
@@ -227,8 +255,11 @@ fn provider_is_called_once_per_position_in_order() {
     let prices = UnitPrices;
     let mut calls = Vec::new();
     let provide = |position: usize, _matches: &mut Vec<Match>| calls.push(position);
+    let mut parser = OptimalParser::new(data, provide, 4);
     let mut tokens = Vec::new();
-    OptimalParser::new(data, &prices, provide, 4).parse(&mut tokens);
+    while !parser.is_done() {
+        parser.parse_batch(&prices, CoderState::new(), &mut tokens);
+    }
     assert_eq!(calls, (0..data.len()).collect::<Vec<_>>());
 }
 

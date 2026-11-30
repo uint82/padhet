@@ -10,14 +10,14 @@ mod store;
 
 use crate::codec::Codec;
 use crate::codec::CodecError;
-use crate::codec::match_finder::MatchFinder;
+use crate::codec::match_finder::BinaryTreeFinder;
 use crate::codec::optimal_parser::{OptimalParser, Token};
 use crate::codec::range::{Decoder, Encoder};
 use crate::codec::token_coder::{TokenModel, TokenPrices};
 
 const WINDOW_SIZE: usize = 64 * 1024 * 1024;
-const MATCH_FINDER_DEPTH: usize = 32;
-const LOOKAHEAD: usize = 64;
+const MATCH_FINDER_DEPTH: usize = 128;
+const LOOKAHEAD: usize = 8192;
 const INITIAL_CAPACITY_LIMIT: usize = 1 << 20;
 
 pub fn encode(data: &[u8], codec: Codec) -> Vec<u8> {
@@ -36,31 +36,57 @@ pub fn decode(encoded: &[u8], raw_len: usize, codec: Codec) -> Result<Vec<u8>, C
 }
 
 fn encode_balanced(data: &[u8]) -> Vec<u8> {
-    let mut finder = MatchFinder::new(data, WINDOW_SIZE.min(data.len().max(1)), MATCH_FINDER_DEPTH);
+    let mut finder =
+        BinaryTreeFinder::new(data, WINDOW_SIZE.min(data.len().max(1)), MATCH_FINDER_DEPTH);
+    let mut parser = OptimalParser::new(
+        data,
+        |position, matches| finder.find(position, matches),
+        LOOKAHEAD,
+    );
+    let mut encoder = TokenEncoder::new();
     let mut tokens = Vec::new();
-    {
-        let model = TokenModel::new();
-        let prices = TokenPrices::new(&model, data);
-        OptimalParser::new(
-            data,
-            &prices,
-            |position, matches| finder.find(position, matches),
-            LOOKAHEAD,
-        )
-        .parse(&mut tokens);
+    while !parser.is_done() {
+        {
+            let prices = TokenPrices::new(&encoder.model, data);
+            parser.parse_batch(&prices, encoder.model.state(), &mut tokens);
+        }
+        encoder.write(&tokens, data);
     }
-    encode_tokens(data, &tokens)
+    encoder.finish()
 }
 
 fn encode_tokens(data: &[u8], tokens: &[Token]) -> Vec<u8> {
-    let mut model = TokenModel::new();
-    let mut encoder = Encoder::new();
-    let mut position = 0;
-    for &token in tokens {
-        model.encode(&mut encoder, token, position, data);
-        position += token.len();
-    }
+    let mut encoder = TokenEncoder::new();
+    encoder.write(tokens, data);
     encoder.finish()
+}
+
+struct TokenEncoder {
+    model: TokenModel,
+    range: Encoder,
+    position: usize,
+}
+
+impl TokenEncoder {
+    fn new() -> Self {
+        Self {
+            model: TokenModel::new(),
+            range: Encoder::new(),
+            position: 0,
+        }
+    }
+
+    fn write(&mut self, tokens: &[Token], data: &[u8]) {
+        for &token in tokens {
+            self.model
+                .encode(&mut self.range, token, self.position, data);
+            self.position += token.len();
+        }
+    }
+
+    fn finish(self) -> Vec<u8> {
+        self.range.finish()
+    }
 }
 
 fn decode_tokens(encoded: &[u8], raw_len: usize) -> Result<Vec<u8>, CodecError> {
