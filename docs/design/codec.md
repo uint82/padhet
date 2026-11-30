@@ -62,11 +62,14 @@ of the spec.
 The workhorse. It must be within 2% of zstd -19 ratio while decoding at
 50 MB/s or more.
 
-- 64 MiB window, hash chains with 4 byte hashing and a secondary 8 byte
-  hash for long matches.
-- Optimal parsing with dynamic programming over a lookahead window. Prices
-  come from the entropy model. Node count is capped for speed.
-- Lazy matching as a cheap fallback for small blocks.
+- 64 MiB window, binary tree match finder keyed on four byte hashes and
+  capped at 128 comparisons per position.
+- Optimal parsing with dynamic programming over an 8 KiB lookahead window.
+  Prices come from the entropy model and are refreshed at batch boundaries.
+- Each parse node keeps its coder state and four recent distances, so a
+  match is priced as a rep exactly when the encoder will code it as one. The
+  parser also probes those distances itself, because the finder can miss a
+  rep that the decoder already knows.
 - Binary adaptive range coder, 11 bit probabilities, shift 5.
 - Contexts modeled on the LZMA design, which is public domain:
   - is_match per state and position state

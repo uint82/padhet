@@ -192,7 +192,7 @@ out of this phase.
 
 ### Phase 3: performance
 
-- [ ] Balanced mode at zstd -19 parity
+- [x] Balanced mode at zstd -19 parity
 - [ ] Max mode with context mixing
 - [ ] SIMD match finder
 - [ ] Benchmarks vs ZIP, RAR5, 7z, zstd
