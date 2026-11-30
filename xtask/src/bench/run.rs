@@ -1,6 +1,6 @@
 use std::fs::{self, File};
 use std::io;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::{Command as ProcessCommand, Stdio};
 use std::time::{Duration, Instant};
 
@@ -20,8 +20,8 @@ impl Run<'_> {
         // 7z appends `.7z` when the output path has no extension.
         let compressed = self.temp.join("compressed.7z");
         let decompressed = self.temp.join("decompressed");
-        remove_if_exists(&compressed)?;
-        remove_if_exists(&decompressed)?;
+        prepare_output(self.tool.compress.output, &compressed)?;
+        prepare_output(self.tool.decompress.output, &decompressed)?;
 
         let compress = self.execute(
             &self.tool.compress,
@@ -48,7 +48,8 @@ impl Run<'_> {
                 file: self.input.display().to_string(),
             });
         }
-        verify(self.tool, self.input, &decompressed)?;
+        let restored = decompressed_path(&self.tool.decompress, self.input, &decompressed);
+        verify(self.tool, self.input, &restored)?;
 
         Ok(Measurement {
             input_bytes: self.input_bytes,
@@ -94,6 +95,30 @@ impl Run<'_> {
     }
 }
 
+fn prepare_output(output: Output, path: &Path) -> Result<(), BenchError> {
+    remove_if_exists(path)?;
+    if output == Output::Directory {
+        fs::create_dir(path).map_err(|source| BenchError::Io {
+            path: path.to_path_buf(),
+            source,
+        })?;
+    }
+    Ok(())
+}
+
+pub(super) fn decompressed_path(command: &Command, input: &Path, output: &Path) -> PathBuf {
+    match command.output {
+        Output::File | Output::Stdout => output.to_path_buf(),
+        Output::Directory => {
+            let name = input
+                .file_name()
+                .map(|name| name.to_string_lossy().into_owned())
+                .unwrap_or_default();
+            output.join(name)
+        }
+    }
+}
+
 fn build_process(
     command: &Command,
     input: &Path,
@@ -105,7 +130,7 @@ fn build_process(
     })?;
     let input_name = input_name.to_string_lossy();
     let output_name = output.to_string_lossy();
-    let mut process = ProcessCommand::new(command.program);
+    let mut process = ProcessCommand::new(command.program.as_ref());
 
     for argument in command.args {
         process.arg(
@@ -139,7 +164,7 @@ fn open_stdin(input: Input, path: &Path) -> Result<Stdio, BenchError> {
 
 fn open_stdout(output: Output, path: &Path) -> Result<Stdio, BenchError> {
     match output {
-        Output::File => Ok(Stdio::null()),
+        Output::File | Output::Directory => Ok(Stdio::null()),
         Output::Stdout => {
             // Write straight to the output file so the write is timed, just
             // like a tool that takes an output path.

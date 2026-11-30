@@ -4,6 +4,7 @@ mod corpus;
 mod download;
 mod format;
 mod manifest;
+mod pdh;
 mod report;
 mod sha256;
 mod tool;

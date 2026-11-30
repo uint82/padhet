@@ -8,7 +8,7 @@ use serde::Serialize;
 use thiserror::Error;
 
 use crate::format::format_bytes;
-use crate::tool::Tool;
+use crate::tool::{History, Tool};
 
 const SCHEMA_VERSION: u32 = 1;
 
@@ -22,6 +22,8 @@ pub struct Settings {
 pub struct ToolReport {
     pub name: String,
     pub version: String,
+    pub block_size: Option<u32>,
+    pub history: History,
     pub compress: String,
     pub decompress: String,
 }
@@ -55,6 +57,8 @@ impl ToolReport {
         Self {
             name: tool.name.to_owned(),
             version,
+            block_size: tool.block_size,
+            history: tool.history,
             compress: tool.compress.display(),
             decompress: tool.decompress.display(),
         }
@@ -125,13 +129,21 @@ impl Report {
     fn write_tools(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         writeln!(f, "## Tools")?;
         writeln!(f)?;
-        writeln!(f, "| Tool | Version | Compress | Decompress |")?;
-        writeln!(f, "| --- | --- | --- | --- |")?;
+        writeln!(
+            f,
+            "| Tool | Version | Block size | History | Compress | Decompress |"
+        )?;
+        writeln!(f, "| --- | --- | ---: | --- | --- | --- |")?;
         for tool in &self.tools {
             writeln!(
                 f,
-                "| {} | {} | `{}` | `{}` |",
-                tool.name, tool.version, tool.compress, tool.decompress
+                "| {} | {} | {} | {} | `{}` | `{}` |",
+                tool.name,
+                tool.version,
+                block_size_label(tool.block_size),
+                tool.history.label(),
+                tool.compress,
+                tool.decompress
             )?;
         }
         Ok(())
@@ -144,6 +156,12 @@ impl fmt::Display for Report {
         self.write_results(f)?;
         self.write_tools(f)
     }
+}
+
+fn block_size_label(block_size: Option<u32>) -> String {
+    block_size
+        .map(|bytes| format_bytes(u64::from(bytes)))
+        .unwrap_or_else(|| "n/a".to_owned())
 }
 
 fn unix_time() -> u64 {
@@ -169,15 +187,17 @@ mod tests {
         Report::new(
             Settings { runs: 3, warmup: 1 },
             vec![ToolReport {
-                name: "zstd-1".to_owned(),
-                version: "zstd 1.5.7".to_owned(),
-                compress: "zstd -1".to_owned(),
-                decompress: "zstd -d".to_owned(),
+                name: "pdh".to_owned(),
+                version: "pdh 0.1.0 (format 0.1)".to_owned(),
+                block_size: Some(8 * 1024 * 1024),
+                history: History::ResetsPerBlock,
+                compress: "pdh create".to_owned(),
+                decompress: "pdh extract".to_owned(),
             }],
             vec![ResultRow {
                 corpus: "calgary".to_owned(),
                 file: "BOOK1".to_owned(),
-                tool: "zstd-1".to_owned(),
+                tool: "pdh".to_owned(),
                 input_bytes: 768_771,
                 compressed_bytes: 312_000,
                 ratio: 2.46,
@@ -189,16 +209,30 @@ mod tests {
 
     #[test]
     fn markdown_has_the_result_row() {
-        assert!(
-            sample()
-                .to_string()
-                .contains("| calgary | BOOK1 | zstd-1 |")
-        );
+        assert!(sample().to_string().contains("| calgary | BOOK1 | pdh |"));
     }
 
     #[test]
     fn markdown_has_the_tool_version() {
-        assert!(sample().to_string().contains("zstd 1.5.7"));
+        assert!(sample().to_string().contains("pdh 0.1.0 (format 0.1)"));
+    }
+
+    #[test]
+    fn markdown_has_the_block_size_and_history() {
+        let markdown = sample().to_string();
+        assert!(markdown.contains("| 8.0 MiB | resets per block |"));
+    }
+
+    #[test]
+    fn missing_block_size_is_not_available() {
+        assert_eq!(block_size_label(None), "n/a");
+    }
+
+    #[test]
+    fn history_is_serialized_as_a_snake_case_name() {
+        let json = serde_json::to_value(sample()).expect("json");
+        assert_eq!(json["tools"][0]["history"], "resets_per_block");
+        assert_eq!(json["tools"][0]["block_size"], 8 * 1024 * 1024);
     }
 
     #[test]

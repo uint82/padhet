@@ -5,6 +5,7 @@ use std::time::Duration;
 
 use crate::corpus::CORPUS_DIR;
 use crate::manifest::{Corpus, Manifest};
+use crate::pdh;
 use crate::report::{Report, ResultRow, Settings, ToolReport};
 use crate::tool::{self, Tool};
 
@@ -28,7 +29,12 @@ pub struct Options {
 
 pub fn run(root: &Path, manifest: &Manifest, options: &Options) -> Result<Report, BenchError> {
     let corpora = manifest.select(&options.corpora)?;
-    let selected = tool::select(&options.tools)?;
+    let pdh = if pdh::wants(&options.tools) {
+        pdh::build(root)?
+    } else {
+        pdh::binary(root)
+    };
+    let selected = tool::select(&options.tools, &pdh)?;
     let settings = Settings {
         runs: options.runs,
         warmup: options.warmup,
@@ -56,7 +62,7 @@ pub fn run(root: &Path, manifest: &Manifest, options: &Options) -> Result<Report
 
     let tools = selected
         .into_iter()
-        .map(|(tool, version)| ToolReport::from_tool(tool, version))
+        .map(|(tool, version)| ToolReport::from_tool(&tool, version))
         .collect();
     Ok(Report::new(settings, tools, results))
 }
@@ -233,14 +239,21 @@ fn update_best(current: Option<Measurement>, next: Measurement) -> Measurement {
 }
 
 fn remove_if_exists(path: &Path) -> Result<(), BenchError> {
-    match fs::remove_file(path) {
-        Ok(()) => Ok(()),
-        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(()),
-        Err(source) => Err(BenchError::Io {
-            path: path.to_path_buf(),
-            source,
-        }),
-    }
+    let result = match fs::symlink_metadata(path) {
+        Ok(metadata) if metadata.is_dir() => fs::remove_dir_all(path),
+        Ok(_) => fs::remove_file(path),
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(()),
+        Err(source) => {
+            return Err(BenchError::Io {
+                path: path.to_path_buf(),
+                source,
+            });
+        }
+    };
+    result.map_err(|source| BenchError::Io {
+        path: path.to_path_buf(),
+        source,
+    })
 }
 
 fn ratio(input_bytes: u64, compressed_bytes: u64) -> f64 {

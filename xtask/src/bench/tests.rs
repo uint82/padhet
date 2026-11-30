@@ -1,26 +1,52 @@
 use std::fs;
+use std::path::PathBuf;
 use std::time::Duration;
 
+use super::run::decompressed_path;
 use super::*;
 use crate::report::Settings;
-use crate::tool::{Command, Input, Output};
+use crate::tool::{Command, History, Input, Output};
 
 fn test_tool(program: &'static str, args: &'static [&'static str]) -> Tool {
     Tool {
         name: "test",
         version: &[],
         compress: Command {
-            program,
+            program: program.into(),
             args,
             input: Input::Stdin,
             output: Output::Stdout,
         },
         decompress: Command {
-            program,
+            program: program.into(),
             args,
             input: Input::Stdin,
             output: Output::Stdout,
         },
+        block_size: None,
+        history: History::SingleStream,
+    }
+}
+
+#[cfg(unix)]
+fn test_directory_tool() -> Tool {
+    Tool {
+        name: "test-directory",
+        version: &[],
+        compress: Command {
+            program: "cat".into(),
+            args: &[],
+            input: Input::Stdin,
+            output: Output::Stdout,
+        },
+        decompress: Command {
+            program: "sh".into(),
+            args: &["-c", "cat \"$0\" > \"$1/input\"", "{in}", "{out}"],
+            input: Input::File,
+            output: Output::Directory,
+        },
+        block_size: None,
+        history: History::SingleStream,
     }
 }
 
@@ -113,6 +139,54 @@ fn measure_accepts_a_passthrough_tool() {
     let measurement =
         measure(&tool, &input, dir.path(), Settings { runs: 1, warmup: 0 }).expect("measure");
     assert_eq!(measurement.compressed_bytes, 5);
+}
+
+#[cfg(unix)]
+#[test]
+fn measure_accepts_a_directory_output() {
+    let dir = tempfile::tempdir().expect("temp dir");
+    let input = dir.path().join("input");
+    fs::write(&input, b"hello").expect("write");
+    let tool = test_directory_tool();
+    let measurement =
+        measure(&tool, &input, dir.path(), Settings { runs: 1, warmup: 0 }).expect("measure");
+    assert_eq!(measurement.compressed_bytes, 5);
+    assert_eq!(
+        fs::read(dir.path().join("decompressed/input")).expect("read"),
+        b"hello"
+    );
+}
+
+#[cfg(unix)]
+#[test]
+fn measure_replaces_a_previous_extraction_directory() {
+    let dir = tempfile::tempdir().expect("temp dir");
+    let input = dir.path().join("input");
+    fs::write(&input, b"hello").expect("write");
+    let tool = test_directory_tool();
+    let settings = Settings { runs: 1, warmup: 0 };
+    measure(&tool, &input, dir.path(), settings).expect("first measure");
+    fs::write(dir.path().join("decompressed/old"), b"stale").expect("write");
+    measure(&tool, &input, dir.path(), settings).expect("second measure");
+    assert!(!dir.path().join("decompressed/old").exists());
+}
+
+#[test]
+fn directory_output_path_includes_the_input_name() {
+    let command = Command {
+        program: "pdh".into(),
+        args: &[],
+        input: Input::File,
+        output: Output::Directory,
+    };
+    assert_eq!(
+        decompressed_path(
+            &command,
+            &PathBuf::from("/tmp/input"),
+            &PathBuf::from("/out")
+        ),
+        PathBuf::from("/out/input")
+    );
 }
 
 #[cfg(unix)]
