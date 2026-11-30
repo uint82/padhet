@@ -10,6 +10,8 @@ mod read_error;
 mod reader;
 mod writer;
 
+#[cfg(test)]
+pub(crate) use crc32c::crc32c as crc32c_checksum;
 pub use error::WriteError;
 pub use limits::ReadLimits;
 pub use metadata::Metadata;
