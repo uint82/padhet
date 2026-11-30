@@ -1,24 +1,11 @@
 use std::fs;
-use std::path::Path;
 
-use assert_cmd::Command;
 use padhet_core::format::{FORMAT_MAJOR, FORMAT_MINOR};
 use predicates::prelude::*;
 
-fn pdh() -> Command {
-    let mut command = Command::cargo_bin("pdh").expect("pdh binary");
-    // Keep assertions readable unless a test forces color.
-    command.env_remove("CLICOLOR_FORCE");
-    command.env_remove("CLICOLOR");
-    command.env_remove("NO_COLOR");
-    command
-}
+mod common;
 
-fn pdh_in(dir: &Path) -> Command {
-    let mut command = pdh();
-    command.current_dir(dir);
-    command
-}
+use common::{pdh, pdh_in};
 
 #[test]
 fn help_exits_zero_and_writes_stdout() {
@@ -105,7 +92,6 @@ fn create_without_paths_is_a_usage_error() {
 #[test]
 fn every_command_reports_that_it_is_not_implemented() {
     let cases: &[(&str, &[&str])] = &[
-        ("create", &["out.pdh", "file.txt"]),
         ("extract", &["in.pdh"]),
         ("list", &["in.pdh"]),
         ("test", &["in.pdh"]),
@@ -128,8 +114,6 @@ fn every_command_reports_that_it_is_not_implemented() {
 #[test]
 fn command_aliases_are_accepted() {
     let cases: &[(&[&str], &str)] = &[
-        (&["c", "out.pdh", "file.txt"], "create"),
-        (&["a", "out.pdh", "file.txt"], "create"),
         (&["x", "in.pdh"], "extract"),
         (&["l", "in.pdh"], "list"),
         (&["t", "in.pdh"], "test"),
@@ -147,7 +131,7 @@ fn command_aliases_are_accepted() {
 }
 
 #[test]
-fn create_in_a_temporary_directory_writes_no_archive() {
+fn create_writes_an_archive_in_a_temporary_directory() {
     let dir = tempfile::tempdir().expect("temp dir");
     fs::write(dir.path().join("input.txt"), b"hello").expect("input file");
     let archive = dir.path().join("out.pdh");
@@ -155,24 +139,27 @@ fn create_in_a_temporary_directory_writes_no_archive() {
     pdh_in(dir.path())
         .args(["create", "out.pdh", "input.txt"])
         .assert()
-        .code(6)
+        .success()
         .stdout(predicate::str::is_empty())
-        .stderr(predicate::str::contains("create is not implemented yet"));
+        .stderr(predicate::str::is_empty());
 
-    assert!(!archive.exists());
+    assert!(archive.is_file());
 }
 
 #[test]
 fn create_accepts_paths_with_spaces() {
     let dir = tempfile::tempdir().expect("temp dir");
     fs::write(dir.path().join("input file.txt"), b"hello").expect("input file");
+    let archive = dir.path().join("out file.pdh");
 
     pdh_in(dir.path())
         .args(["create", "out file.pdh", "input file.txt"])
         .assert()
-        .code(6)
+        .success()
         .stdout(predicate::str::is_empty())
-        .stderr(predicate::str::contains("create is not implemented yet"));
+        .stderr(predicate::str::is_empty());
+
+    assert!(archive.is_file());
 }
 
 #[test]

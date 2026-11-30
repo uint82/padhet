@@ -4,6 +4,7 @@
 //! version, and usage errors so those rules hold before a command runs.
 
 mod cli;
+mod create;
 mod error;
 
 use std::process::ExitCode;
@@ -26,7 +27,7 @@ fn main() -> ExitCode {
 
 fn run(cli: Cli) -> Result<(), CliError> {
     match cli.command {
-        Command::Create(_) => not_implemented("create"),
+        Command::Create(args) => create::run(args),
         Command::Extract(_) => not_implemented("extract"),
         Command::List(_) => not_implemented("list"),
         Command::Test(_) => not_implemented("test"),

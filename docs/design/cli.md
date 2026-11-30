@@ -61,6 +61,7 @@ pdh test backup.pdh
 | --- | --- |
 | `-o`, `--output <path>` | output archive, alternative to positional |
 | `--mode store\|fast\|balanced\|max` | codec mode, default balanced |
+| `--force` | replace an existing archive |
 | `-l`, `--level <1-9>` | mode specific tuning |
 | `--solid` / `--no-solid` | group small files into shared blocks |
 | `--solid-size <size>` | solid group target, default 8 MiB |
