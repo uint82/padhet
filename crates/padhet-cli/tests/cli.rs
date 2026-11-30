@@ -91,11 +91,7 @@ fn create_without_paths_is_a_usage_error() {
 
 #[test]
 fn every_command_reports_that_it_is_not_implemented() {
-    let cases: &[(&str, &[&str])] = &[
-        ("extract", &["in.pdh"]),
-        ("test", &["in.pdh"]),
-        ("info", &["in.pdh"]),
-    ];
+    let cases: &[(&str, &[&str])] = &[("extract", &["in.pdh"]), ("test", &["in.pdh"])];
 
     for &(name, args) in cases {
         pdh()

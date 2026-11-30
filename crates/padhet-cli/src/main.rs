@@ -6,6 +6,7 @@
 mod cli;
 mod create;
 mod error;
+mod info;
 mod list;
 mod timestamp;
 
@@ -33,7 +34,7 @@ fn run(cli: Cli) -> Result<(), CliError> {
         Command::Extract(_) => not_implemented("extract"),
         Command::List(args) => list::run(args),
         Command::Test(_) => not_implemented("test"),
-        Command::Info(_) => not_implemented("info"),
+        Command::Info(args) => info::run(args),
     }
 }
 
