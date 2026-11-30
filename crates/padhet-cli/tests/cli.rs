@@ -1,3 +1,6 @@
+use std::fs;
+use std::path::Path;
+
 use assert_cmd::Command;
 use padhet_core::format::{FORMAT_MAJOR, FORMAT_MINOR};
 use predicates::prelude::*;
@@ -8,6 +11,12 @@ fn pdh() -> Command {
     command.env_remove("CLICOLOR_FORCE");
     command.env_remove("CLICOLOR");
     command.env_remove("NO_COLOR");
+    command
+}
+
+fn pdh_in(dir: &Path) -> Command {
+    let mut command = pdh();
+    command.current_dir(dir);
     command
 }
 
@@ -135,4 +144,68 @@ fn command_aliases_are_accepted() {
                 "{name} is not implemented yet"
             )));
     }
+}
+
+#[test]
+fn create_in_a_temporary_directory_writes_no_archive() {
+    let dir = tempfile::tempdir().expect("temp dir");
+    fs::write(dir.path().join("input.txt"), b"hello").expect("input file");
+    let archive = dir.path().join("out.pdh");
+
+    pdh_in(dir.path())
+        .args(["create", "out.pdh", "input.txt"])
+        .assert()
+        .code(6)
+        .stdout(predicate::str::is_empty())
+        .stderr(predicate::str::contains("create is not implemented yet"));
+
+    assert!(!archive.exists());
+}
+
+#[test]
+fn create_accepts_paths_with_spaces() {
+    let dir = tempfile::tempdir().expect("temp dir");
+    fs::write(dir.path().join("input file.txt"), b"hello").expect("input file");
+
+    pdh_in(dir.path())
+        .args(["create", "out file.pdh", "input file.txt"])
+        .assert()
+        .code(6)
+        .stdout(predicate::str::is_empty())
+        .stderr(predicate::str::contains("create is not implemented yet"));
+}
+
+#[test]
+fn extract_in_a_temporary_directory_writes_no_files() {
+    let dir = tempfile::tempdir().expect("temp dir");
+    fs::write(dir.path().join("archive.pdh"), b"not an archive").expect("archive");
+    let entries = fs::read_dir(dir.path()).expect("temp dir").count();
+
+    pdh_in(dir.path())
+        .args(["extract", "archive.pdh"])
+        .assert()
+        .code(6)
+        .stdout(predicate::str::is_empty())
+        .stderr(predicate::str::contains("extract is not implemented yet"));
+
+    assert_eq!(fs::read_dir(dir.path()).expect("temp dir").count(), entries);
+}
+
+#[test]
+fn list_leaves_the_archive_untouched() {
+    let dir = tempfile::tempdir().expect("temp dir");
+    let archive = dir.path().join("archive.pdh");
+    fs::write(&archive, "original").expect("archive");
+
+    pdh_in(dir.path())
+        .args(["list", "archive.pdh"])
+        .assert()
+        .code(6)
+        .stdout(predicate::str::is_empty())
+        .stderr(predicate::str::contains("list is not implemented yet"));
+
+    assert_eq!(
+        fs::read_to_string(&archive).expect("read archive"),
+        "original"
+    );
 }

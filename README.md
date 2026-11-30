@@ -114,7 +114,7 @@ pull request.
 - [x] Add the CLI skeleton: subcommands, `--help`, `--version`, stdout for
   data, stderr for diagnostics, TTY-aware color and progress, one error type,
   and the exit codes from `docs/design/cli.md`.
-- [ ] Add CLI integration tests that run the real binary in temporary
+- [x] Add CLI integration tests that run the real binary in temporary
   directories and assert stdout, stderr, and exit codes.
 - [ ] Add streaming file input to `padhet-core` so `create` does not read whole
   files into memory.
