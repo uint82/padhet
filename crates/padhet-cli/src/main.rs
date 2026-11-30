@@ -7,6 +7,7 @@ mod cli;
 mod create;
 mod error;
 mod list;
+mod timestamp;
 
 use std::process::ExitCode;
 
