@@ -273,7 +273,7 @@ fn create_accepts_repeated_inputs_once() {
     assert_eq!(entries(&archive).len(), 1);
 }
 
-#[cfg(unix)]
+#[cfg(target_os = "linux")]
 #[test]
 fn create_rejects_non_utf8_names() {
     use std::ffi::OsString;
@@ -293,7 +293,7 @@ fn create_rejects_non_utf8_names() {
     assert!(!archive.exists());
 }
 
-#[cfg(unix)]
+#[cfg(any(unix, windows))]
 #[test]
 fn create_stores_hardlinks_once() {
     let dir = tempfile::tempdir().unwrap();
