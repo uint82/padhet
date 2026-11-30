@@ -61,6 +61,13 @@ fn child_stored_normalizes_names_to_nfc() {
 }
 
 #[test]
+fn codec_maps_each_supported_mode() {
+    assert_eq!(codec(Mode::Store).unwrap(), Codec::Store);
+    assert_eq!(codec(Mode::Fast).unwrap(), Codec::Fast);
+    assert_eq!(codec(Mode::Balanced).unwrap(), Codec::Balanced);
+}
+
+#[test]
 fn timestamp_ms_handles_times_before_the_epoch() {
     let before = UNIX_EPOCH - Duration::from_millis(1500);
 
@@ -94,7 +101,7 @@ fn collect_sorts_entries_by_stored_path() {
     fs::create_dir(&nested).unwrap();
     fs::write(nested.join("b.txt"), b"b").unwrap();
 
-    let entries = collect::collect(&[nested, file], dir.path()).unwrap();
+    let entries = collect::collect(&[nested, file], dir.path(), None).unwrap();
     let paths = entries
         .iter()
         .map(|entry| entry.path.as_str())
@@ -106,12 +113,26 @@ fn collect_sorts_entries_by_stored_path() {
 }
 
 #[test]
+fn collect_skips_the_archive_itself() {
+    let dir = tempdir().unwrap();
+    let archive = dir.path().join("out.pdh");
+    let keep = dir.path().join("keep.txt");
+    fs::write(&archive, b"old").unwrap();
+    fs::write(&keep, b"keep").unwrap();
+
+    let entries = collect::collect(&[archive.clone(), keep], dir.path(), Some(&archive)).unwrap();
+
+    assert_eq!(entries.len(), 1);
+    assert_eq!(entries[0].path, "keep.txt");
+}
+
+#[test]
 fn collect_skips_a_repeated_input() {
     let dir = tempdir().unwrap();
     let file = dir.path().join("a.txt");
     fs::write(&file, b"a").unwrap();
 
-    let entries = collect::collect(&[file.clone(), file], dir.path()).unwrap();
+    let entries = collect::collect(&[file.clone(), file], dir.path(), None).unwrap();
 
     assert_eq!(entries.len(), 1);
 }
