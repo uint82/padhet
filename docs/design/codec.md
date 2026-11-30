@@ -59,11 +59,12 @@ of the spec.
 
 ## 5. Balanced mode
 
-The workhorse. It must be within 2% of zstd -19 ratio while decoding at
-50 MB/s or more.
+The workhorse. It must be within 2% of zstd -19 ratio per block while
+decoding at 50 MB/s or more.
 
 - 64 MiB window, binary tree match finder keyed on four byte hashes and
-  capped at 128 comparisons per position.
+  capped at 128 comparisons per position. The window cannot outlive the
+  block, so match history resets at each block boundary.
 - Optimal parsing with dynamic programming over an 8 KiB lookahead window.
   Prices come from the entropy model and are refreshed at batch boundaries.
 - Each parse node keeps its coder state and four recent distances, so a
@@ -144,9 +145,16 @@ memory, with the exact command line and hardware.
 Acceptance targets:
 
 - fast: within 10% of zstd -1 ratio at comparable speed
-- balanced: within 2% of zstd -19 ratio, decode 50 MB/s or more
+- balanced, per block: within 2% of zstd -19 ratio (default 8 MiB blocks),
+  decode 50 MB/s or more
+- balanced, whole file: within 2% of zstd -19 ratio; independent blocks
+  reset match history, so this needs cross-block history or larger blocks
 - max: 10-20% better than RAR5 on text, source, and logs
 - store: zero expansion beyond the fixed block header
+
+Ratios compare compressed payload bytes, not archive headers or indexes. Each
+result states whether match history crosses block boundaries, because zstd
+keeps its window across blocks and padhet does not.
 
 ## 11. Patents and provenance
 

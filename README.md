@@ -192,7 +192,8 @@ out of this phase.
 
 ### Phase 3: performance
 
-- [x] Balanced mode at zstd -19 parity
+- [x] Balanced mode within 2% of zstd -19 per block (default 8 MiB)
+- [ ] Balanced mode within 2% of zstd -19 across whole files
 - [ ] Max mode with context mixing
 - [ ] SIMD match finder
 - [ ] Benchmarks vs ZIP, RAR5, 7z, zstd
