@@ -91,8 +91,11 @@ links, paths relative to the current directory or the common parent.
 | `--max-ratio <n>` | per entry expansion guard, default 1000 |
 
 Extraction refuses absolute paths, `..` components, and links that resolve
-outside the root. Existing files are skipped with a warning unless
-`--overwrite` is set. Partial extraction cleans up incomplete files.
+outside the root. Existing files are skipped with a warning by default.
+`--overwrite always` replaces files and links but never removes directories.
+`--overwrite ask` prompts only when standard input is a terminal; otherwise it
+skips like `never`. Setuid and setgid bits are stripped for every preserve
+mode. Partial extraction cleans up incomplete files.
 
 ## 7. list
 
