@@ -2,6 +2,7 @@ use std::io;
 use std::path::PathBuf;
 use std::process::ExitStatus;
 
+use padhet_core::format::ReadError;
 use thiserror::Error;
 
 use crate::manifest::ManifestError;
@@ -45,6 +46,18 @@ pub enum BenchError {
         phase: Phase,
         source: io::Error,
     },
+    #[error("tool `{tool}` {phase} wait failed: {source}")]
+    Wait {
+        tool: String,
+        phase: Phase,
+        source: io::Error,
+    },
+    #[error("tool `{tool}` {phase} stderr could not be read: {source}")]
+    Stderr {
+        tool: String,
+        phase: Phase,
+        source: io::Error,
+    },
     #[error("tool `{tool}` {phase} failed with {status}: {stderr}")]
     Failed {
         tool: String,
@@ -56,6 +69,12 @@ pub enum BenchError {
     EmptyArchive { tool: String, file: String },
     #[error("tool `{tool}` output for `{file}` does not match the input")]
     Mismatch { tool: String, file: String },
+    #[error("tool `{tool}` stored no payload for `{file}`")]
+    EmptyPayload { tool: String, file: String },
+    #[error("read archive {path}: {source}")]
+    Archive { path: PathBuf, source: ReadError },
+    #[error("archive {path} has no entry `{entry}`")]
+    MissingEntry { path: PathBuf, entry: String },
     #[error("benchmark has no timed runs")]
     NoRuns,
 }

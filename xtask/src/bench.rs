@@ -13,10 +13,12 @@ use crate::tool::{self, Tool};
 mod error;
 mod run;
 mod summary;
+mod usage;
 
 pub use error::BenchError;
 use run::Run;
 
+pub(crate) const COMPRESSED_NAME: &str = "compressed.7z";
 const COMPARE_BUFFER: usize = 64 * 1024;
 const MEGABYTE: f64 = 1_000_000.0;
 const MIN_ELAPSED: Duration = Duration::from_nanos(1);
@@ -83,15 +85,10 @@ impl Benchmark<'_> {
             source,
         })?;
         let measurement = measure(tool, file, temp.path(), self.settings)?;
-        let relative = file
-            .strip_prefix(self.root.join(CORPUS_DIR).join(&corpus.name))
-            .unwrap_or(file)
-            .to_string_lossy()
-            .replace('\\', "/");
 
         Ok(ResultRow {
             corpus: corpus.name.clone(),
-            file: relative,
+            file: relative_path(self.root, corpus, file),
             tool: tool.name.to_owned(),
             input_bytes: measurement.input_bytes,
             compressed_bytes: measurement.compressed_bytes,
@@ -102,7 +99,14 @@ impl Benchmark<'_> {
     }
 }
 
-fn corpus_files(root: &Path, corpus: &Corpus) -> Result<Vec<PathBuf>, BenchError> {
+pub(crate) fn relative_path(root: &Path, corpus: &Corpus, file: &Path) -> String {
+    file.strip_prefix(root.join(CORPUS_DIR).join(&corpus.name))
+        .unwrap_or(file)
+        .to_string_lossy()
+        .replace('\\', "/")
+}
+
+pub(crate) fn corpus_files(root: &Path, corpus: &Corpus) -> Result<Vec<PathBuf>, BenchError> {
     let dir = root.join(CORPUS_DIR).join(&corpus.name);
     if !dir.is_dir() {
         return Err(BenchError::MissingCorpus {
@@ -158,7 +162,7 @@ fn walk_files(dir: &Path) -> Result<Vec<PathBuf>, io::Error> {
     Ok(files)
 }
 
-fn measure(
+pub(crate) fn measure(
     tool: &Tool,
     input: &Path,
     temp: &Path,
@@ -237,6 +241,12 @@ fn update_best(current: Option<Measurement>, next: Measurement) -> Measurement {
             compressed_bytes: next.compressed_bytes,
             compress: current.compress.min(next.compress),
             decompress: current.decompress.min(next.decompress),
+            compress_peak_memory_bytes: current
+                .compress_peak_memory_bytes
+                .max(next.compress_peak_memory_bytes),
+            decompress_peak_memory_bytes: current
+                .decompress_peak_memory_bytes
+                .max(next.decompress_peak_memory_bytes),
         },
         None => next,
     }
@@ -260,7 +270,7 @@ fn remove_if_exists(path: &Path) -> Result<(), BenchError> {
     })
 }
 
-fn ratio(input_bytes: u64, compressed_bytes: u64) -> f64 {
+pub(crate) fn ratio(input_bytes: u64, compressed_bytes: u64) -> f64 {
     if input_bytes == 0 {
         1.0
     } else {
@@ -268,17 +278,19 @@ fn ratio(input_bytes: u64, compressed_bytes: u64) -> f64 {
     }
 }
 
-fn throughput(input_bytes: u64, duration: Duration) -> f64 {
+pub(crate) fn throughput(input_bytes: u64, duration: Duration) -> f64 {
     let seconds = duration.max(MIN_ELAPSED).as_secs_f64();
     input_bytes as f64 / seconds / MEGABYTE
 }
 
 #[derive(Debug, Clone, Copy)]
-struct Measurement {
-    input_bytes: u64,
-    compressed_bytes: u64,
-    compress: Duration,
-    decompress: Duration,
+pub(crate) struct Measurement {
+    pub(crate) input_bytes: u64,
+    pub(crate) compressed_bytes: u64,
+    pub(crate) compress: Duration,
+    pub(crate) decompress: Duration,
+    pub(crate) compress_peak_memory_bytes: Option<u64>,
+    pub(crate) decompress_peak_memory_bytes: Option<u64>,
 }
 
 #[cfg(test)]

@@ -4,6 +4,15 @@ use std::path::Path;
 use super::{Command, History, Input, Output, Tool};
 
 const PDH_BLOCK_SIZE: u32 = 8 * 1024 * 1024;
+const PDH_ARGS: &[&str] = &[
+    "create",
+    "--mode",
+    "balanced",
+    "--block-size",
+    "{block_size}",
+    "{out}",
+    "{in}",
+];
 
 const TOOLS: &[Tool] = &[
     Tool {
@@ -100,18 +109,18 @@ const TOOLS: &[Tool] = &[
 
 pub(super) fn tools(pdh: &Path) -> Vec<Tool> {
     let mut tools = TOOLS.to_vec();
-    tools.push(pdh_tool(pdh));
+    tools.push(pdh_tool(pdh, PDH_BLOCK_SIZE));
     tools
 }
 
-fn pdh_tool(program: &Path) -> Tool {
+pub(crate) fn pdh_tool(program: &Path, block_size: u32) -> Tool {
     let program: Cow<'static, str> = Cow::Owned(program.to_string_lossy().into_owned());
     Tool {
         name: "pdh",
         version: &["--version"],
         compress: Command {
             program: program.clone(),
-            args: &["create", "--mode", "balanced", "{out}", "{in}"],
+            args: PDH_ARGS,
             input: Input::File,
             output: Output::File,
         },
@@ -121,7 +130,7 @@ fn pdh_tool(program: &Path) -> Tool {
             input: Input::File,
             output: Output::Directory,
         },
-        block_size: Some(PDH_BLOCK_SIZE),
+        block_size: Some(block_size),
         history: History::ResetsPerBlock,
     }
 }
@@ -132,10 +141,10 @@ mod tests {
 
     #[test]
     fn pdh_runs_create_and_extracts_to_a_directory() {
-        let tool = pdh_tool(Path::new("/opt/pdh"));
+        let tool = pdh_tool(Path::new("/opt/pdh"), PDH_BLOCK_SIZE);
         assert_eq!(
             tool.compress.display(),
-            "/opt/pdh create --mode balanced {out} {in}"
+            "/opt/pdh create --mode balanced --block-size {block_size} {out} {in}"
         );
         assert_eq!(tool.decompress.display(), "/opt/pdh extract -C {out} {in}");
         assert_eq!(tool.decompress.output, Output::Directory);
@@ -143,9 +152,20 @@ mod tests {
 
     #[test]
     fn pdh_reports_the_default_block_size() {
-        let tool = pdh_tool(Path::new("pdh"));
+        let tool = pdh_tool(Path::new("pdh"), PDH_BLOCK_SIZE);
         assert_eq!(tool.block_size, Some(8 * 1024 * 1024));
         assert_eq!(tool.history, History::ResetsPerBlock);
+    }
+
+    #[test]
+    fn pdh_accepts_a_custom_block_size() {
+        let tool = pdh_tool(Path::new("pdh"), 64 * 1024 * 1024);
+        assert_eq!(tool.block_size, Some(64 * 1024 * 1024));
+        assert!(
+            tool.compress
+                .display()
+                .contains("--block-size {block_size}")
+        );
     }
 
     #[test]

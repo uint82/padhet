@@ -77,16 +77,46 @@ fn update_best_keeps_the_fastest_runs() {
         compressed_bytes: 1,
         compress: Duration::from_secs(2),
         decompress: Duration::from_secs(4),
+        compress_peak_memory_bytes: Some(10),
+        decompress_peak_memory_bytes: Some(20),
     };
     let next = Measurement {
         input_bytes: 1,
         compressed_bytes: 1,
         compress: Duration::from_secs(1),
         decompress: Duration::from_secs(5),
+        compress_peak_memory_bytes: Some(30),
+        decompress_peak_memory_bytes: Some(15),
     };
     let best = update_best(Some(current), next);
     assert_eq!(best.compress, Duration::from_secs(1));
     assert_eq!(best.decompress, Duration::from_secs(4));
+    assert_eq!(best.compress_peak_memory_bytes, Some(30));
+    assert_eq!(best.decompress_peak_memory_bytes, Some(20));
+}
+
+#[test]
+fn build_process_replaces_the_block_size_placeholder() {
+    let dir = tempfile::tempdir().expect("temp dir");
+    let input = dir.path().join("input");
+    let output = dir.path().join("output");
+    fs::write(&input, b"x").expect("write");
+    let command = Command {
+        program: "pdh".into(),
+        args: &["--block-size", "{block_size}", "{in}", "{out}"],
+        input: Input::File,
+        output: Output::File,
+    };
+    let process = super::run::build_process(&command, &input, &output, Some(64 * 1024 * 1024))
+        .expect("process");
+    let args: Vec<String> = process
+        .get_args()
+        .map(|arg| arg.to_string_lossy().into_owned())
+        .collect();
+
+    assert_eq!(args[0], "--block-size");
+    assert_eq!(args[1], (64 * 1024 * 1024).to_string());
+    assert_eq!(args[2], "input");
 }
 
 #[test]

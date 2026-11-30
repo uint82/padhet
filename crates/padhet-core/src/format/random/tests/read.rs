@@ -49,6 +49,55 @@ fn reading_a_directory_returns_no_data() {
 }
 
 #[test]
+fn entry_stats_reports_payload_bytes_and_blocks() {
+    let bytes = archive(Codec::Store, 4, |writer| {
+        writer.add_file("f", b"hello").expect("file");
+    });
+    let mut reader = open(&bytes);
+
+    assert_eq!(
+        reader.entry_stats(0).expect("stats"),
+        crate::format::EntryStats {
+            stored_bytes: 5,
+            blocks: 2,
+        }
+    );
+}
+
+#[test]
+fn entry_stats_of_an_empty_file_are_zero() {
+    let bytes = archive(Codec::Store, 1024, |writer| {
+        writer.add_file("empty", &[]).expect("file");
+    });
+    let mut reader = open(&bytes);
+
+    assert_eq!(
+        reader.entry_stats(0).expect("stats"),
+        crate::format::EntryStats::default()
+    );
+}
+
+#[test]
+fn entry_stats_of_a_directory_are_zero() {
+    let bytes = sample();
+    let mut reader = open(&bytes);
+
+    assert_eq!(
+        reader.entry_stats(0).expect("stats"),
+        crate::format::EntryStats::default()
+    );
+}
+
+#[test]
+fn entry_stats_reject_an_unknown_entry_index() {
+    let bytes = sample();
+    let mut reader = open(&bytes);
+    let error = reader.entry_stats(99).expect_err("error");
+
+    assert!(matches!(error, ReadError::Invalid("entry index", 99)));
+}
+
+#[test]
 fn reading_an_unknown_entry_index_fails() {
     let bytes = sample();
     let mut reader = open(&bytes);

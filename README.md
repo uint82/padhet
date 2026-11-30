@@ -104,7 +104,8 @@ cargo xtask corpus fetch
 cargo xtask bench
 ```
 
-See [bench/README.md](bench/README.md) for details.
+Run the whole-file gap report with `cargo xtask gap`. See
+[bench/README.md](bench/README.md) for details.
 
 ## TODO
 
@@ -204,7 +205,7 @@ speed. Each code change is one pull request.
   and hardware.
 - [x] `pdh create --block-size`: expose the existing header field (default
   8 MiB, max 64 MiB). Do not reuse `--solid-size`; it is a different setting.
-- [ ] Whole-file gap report at 8, 32, and 64 MiB on Silesia and enwik8.
+- [x] Whole-file gap report at 8, 32, and 64 MiB on Silesia and enwik8.
   Record payload ratio, worst file, encode and decode speed, peak memory,
   and the number of block boundaries exercised.
 - [ ] Decide the history strategy in `docs/design/codec.md` and `format.md`:
