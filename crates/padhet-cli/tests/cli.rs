@@ -90,35 +90,22 @@ fn create_without_paths_is_a_usage_error() {
 }
 
 #[test]
-fn every_command_reports_that_it_is_not_implemented() {
-    let cases: &[(&str, &[&str])] = &[("extract", &["in.pdh"]), ("test", &["in.pdh"])];
-
-    for &(name, args) in cases {
-        pdh()
-            .arg(name)
-            .args(args)
-            .assert()
-            .code(6)
-            .stdout(predicate::str::is_empty())
-            .stderr(predicate::str::contains(format!(
-                "{name} is not implemented yet"
-            )));
-    }
+fn extract_reports_that_it_is_not_implemented() {
+    pdh()
+        .args(["extract", "in.pdh"])
+        .assert()
+        .code(6)
+        .stdout(predicate::str::is_empty())
+        .stderr(predicate::str::contains("extract is not implemented yet"));
 }
 
 #[test]
-fn command_aliases_are_accepted() {
-    let cases: &[(&[&str], &str)] = &[(&["x", "in.pdh"], "extract"), (&["t", "in.pdh"], "test")];
-
-    for &(args, name) in cases {
-        pdh()
-            .args(args)
-            .assert()
-            .code(6)
-            .stderr(predicate::str::contains(format!(
-                "{name} is not implemented yet"
-            )));
-    }
+fn extract_alias_is_accepted() {
+    pdh()
+        .args(["x", "in.pdh"])
+        .assert()
+        .code(6)
+        .stderr(predicate::str::contains("extract is not implemented yet"));
 }
 
 #[test]

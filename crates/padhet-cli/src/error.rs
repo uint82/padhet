@@ -45,6 +45,13 @@ pub enum CliError {
     Io(io::Error),
     Unsupported(String),
     SafetyLimit(String),
+    /// A failure while reading one entry.
+    Entry {
+        /// Path of the entry being read.
+        path: String,
+        /// The underlying failure.
+        cause: Box<CliError>,
+    },
 }
 
 impl CliError {
@@ -57,6 +64,7 @@ impl CliError {
             Self::Io(_) => ExitCode::Io,
             Self::Unsupported(_) => ExitCode::Unsupported,
             Self::SafetyLimit(_) => ExitCode::SafetyLimit,
+            Self::Entry { cause, .. } => cause.exit_code(),
         }
     }
 }
@@ -70,6 +78,7 @@ impl fmt::Display for CliError {
             Self::Io(error) => write!(f, "i/o error: {error}"),
             Self::Unsupported(message) => f.write_str(message),
             Self::SafetyLimit(message) => write!(f, "safety limit exceeded: {message}"),
+            Self::Entry { path, cause } => write!(f, "entry '{path}': {cause}"),
         }
     }
 }
@@ -78,6 +87,7 @@ impl Error for CliError {
     fn source(&self) -> Option<&(dyn Error + 'static)> {
         match self {
             Self::Io(error) => Some(error),
+            Self::Entry { cause, .. } => Some(cause.as_ref()),
             _ => None,
         }
     }
@@ -162,5 +172,19 @@ mod tests {
         let error = CliError::from(io::Error::other("disk on fire"));
 
         assert!(error.source().is_some());
+    }
+
+    #[test]
+    fn entry_errors_keep_the_cause_exit_code() {
+        let error = CliError::Entry {
+            path: "a.txt".into(),
+            cause: Box::new(CliError::Integrity("bad CRC".into())),
+        };
+
+        assert_eq!(error.exit_code(), ExitCode::Integrity);
+        assert_eq!(
+            error.to_string(),
+            "entry 'a.txt': integrity failure: bad CRC"
+        );
     }
 }
