@@ -67,7 +67,7 @@ fn temp_dir() -> PathBuf {
             std::process::id()
         ));
         match fs::create_dir(&path) {
-            Ok(()) => return path,
+            Ok(()) => return fs::canonicalize(&path).expect("canonical temp dir"),
             Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {}
             Err(error) => panic!("create temp dir: {error}"),
         }

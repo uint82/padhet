@@ -30,7 +30,10 @@ impl TempDir {
             let path = std::env::temp_dir()
                 .join(format!("padhet-extract-{}-{counter}", std::process::id()));
             match fs::create_dir(&path) {
-                Ok(()) => return Self { path },
+                Ok(()) => {
+                    let path = fs::canonicalize(&path).expect("canonical temp dir");
+                    return Self { path };
+                }
                 Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {}
                 Err(error) => panic!("create temp dir: {error}"),
             }
