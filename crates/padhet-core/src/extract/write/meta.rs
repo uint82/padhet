@@ -2,7 +2,7 @@ use std::fs::{self, File, FileTimes};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-use crate::extract::ExtractError;
+use crate::extract::{ExtractError, Preserve};
 use crate::format::Metadata;
 
 use super::io_error;
@@ -16,10 +16,14 @@ const FILE_ATTRIBUTE_READONLY: u32 = 0x1;
 
 pub(super) fn apply_directory_metadata(
     directories: &[(PathBuf, Metadata)],
+    preserve: Preserve,
 ) -> Result<(), ExtractError> {
+    if preserve == Preserve::None {
+        return Ok(());
+    }
     for (path, metadata) in directories.iter().rev() {
         let file = open_directory(path)?;
-        apply_metadata(&file, path, *metadata)?;
+        apply_metadata(&file, path, *metadata, preserve)?;
     }
     Ok(())
 }
@@ -28,11 +32,17 @@ pub(super) fn apply_metadata(
     file: &File,
     path: &Path,
     metadata: Metadata,
+    preserve: Preserve,
 ) -> Result<(), ExtractError> {
-    set_mode(file, metadata.mode, path)?;
-    let modified = system_time(metadata.mtime_ms)?;
-    file.set_times(FileTimes::new().set_modified(modified))
-        .map_err(|source| io_error(path, source))
+    if matches!(preserve, Preserve::All | Preserve::Mode) {
+        set_mode(file, metadata.mode, path)?;
+    }
+    if preserve == Preserve::All {
+        let modified = system_time(metadata.mtime_ms)?;
+        file.set_times(FileTimes::new().set_modified(modified))
+            .map_err(|source| io_error(path, source))?;
+    }
+    Ok(())
 }
 
 fn system_time(ms: i64) -> Result<SystemTime, ExtractError> {

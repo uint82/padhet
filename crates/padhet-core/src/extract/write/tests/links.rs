@@ -4,10 +4,10 @@ use std::fs;
 use std::path::Path;
 
 #[cfg(unix)]
-use crate::extract::ExtractError;
+use crate::extract::{ExtractError, ExtractWriteOptions, Overwrite, Preserve};
 use crate::format::Metadata;
 
-use super::{TempDir, archive, extract};
+use super::{TempDir, archive, extract, extract_with};
 
 #[test]
 fn writes_hardlinks_to_extracted_files() {
@@ -91,4 +91,33 @@ fn refuses_an_existing_symlink_destination() {
         fs::read(outside.path().join("file")).expect("outside file"),
         b"safe"
     );
+}
+
+#[test]
+fn links_to_an_untouched_target_when_skipping() {
+    let root = TempDir::new();
+    fs::write(root.path().join("target"), b"old").expect("existing file");
+    let bytes = archive(|writer| {
+        writer.add_file("target", b"new").expect("file");
+        writer
+            .add_hardlink("link", "target", Metadata::default())
+            .expect("hardlink");
+    });
+
+    let skipped = extract_with(
+        &bytes,
+        root.path(),
+        ExtractWriteOptions {
+            overwrite: Overwrite::Skip,
+            preserve: Preserve::All,
+        },
+    )
+    .expect("extract");
+
+    assert_eq!(skipped, vec![root.path().join("target")]);
+    assert_eq!(
+        fs::read(root.path().join("target")).expect("target"),
+        b"old"
+    );
+    assert_eq!(fs::read(root.path().join("link")).expect("link"), b"old");
 }

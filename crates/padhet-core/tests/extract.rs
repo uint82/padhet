@@ -4,7 +4,9 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use padhet_core::Codec;
-use padhet_core::extract::{ExtractOptions, ExtractPlan, PlanError, PlannedKind};
+use padhet_core::extract::{
+    ExtractOptions, ExtractPlan, ExtractWriteOptions, Overwrite, PlanError, PlannedKind, Preserve,
+};
 use padhet_core::format::{RandomAccessReader, WriteOptions, Writer};
 use padhet_core::safety::PathError;
 
@@ -84,5 +86,30 @@ fn extracts_an_archive_through_the_public_api() {
     plan.extract(&mut reader).expect("extract");
 
     assert_eq!(fs::read(root.join("file")).expect("file"), b"data");
+    fs::remove_dir_all(root).expect("cleanup");
+}
+
+#[test]
+fn skips_existing_destinations_through_the_public_api() {
+    let root = temp_dir();
+    fs::write(root.join("file"), b"old").expect("existing file");
+    let bytes = archive(|writer| {
+        writer.add_file("file", b"new").expect("file");
+    });
+    let mut reader = RandomAccessReader::new(Cursor::new(bytes.as_slice())).expect("reader");
+    let plan = ExtractPlan::build(&mut reader, &ExtractOptions::new(&root)).expect("plan");
+    let options = ExtractWriteOptions {
+        overwrite: Overwrite::Skip,
+        preserve: Preserve::All,
+    };
+
+    assert_eq!(
+        plan.replaceable_destinations().expect("destinations"),
+        vec![root.join("file")]
+    );
+    let skipped = plan.extract_with(&mut reader, &options).expect("extract");
+
+    assert_eq!(skipped, vec![root.join("file")]);
+    assert_eq!(fs::read(root.join("file")).expect("file"), b"old");
     fs::remove_dir_all(root).expect("cleanup");
 }
