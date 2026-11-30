@@ -1,8 +1,9 @@
 # Benchmarks
 
-Padhet has no codec yet, so these benchmarks measure established tools. They
-give us a baseline to compare against once our own codec exists, and they keep
-the corpus and the measurement method fixed while the implementation changes.
+The harness runs Padhet's own `pdh` binary and established tools on the fixed
+corpus. `pdh` is built in release mode when selected, so the same report shows
+where the codec stands against the reference tools. The corpus and the
+measurement method stay fixed while the implementation changes.
 
 The runner lives in `xtask`:
 
@@ -42,18 +43,22 @@ benchmark those files directly.
 ## Running
 
 ```sh
+cargo xtask bench --corpus calgary --tool pdh --runs 3 --warmup 1
 cargo xtask bench --corpus calgary --tool zstd-1 --runs 3 --warmup 1
 cargo xtask bench --json bench/results/local.json
 ```
 
 `--corpus` and `--tool` accept repeated values. With neither flag, every corpus
-and every tool runs. Defaults are 3 timed runs and 1 warmup run. Results go to
-stdout as Markdown; `--json` also writes the same data as JSON.
+and tool runs. Defaults are 3 timed runs and 1 warmup run. Results go to stdout
+as Markdown; `--json` also writes the same data as JSON.
 
-The tools must be installed and on `PATH`:
+`pdh` is built automatically with
+`cargo build --release --locked -p padhet-cli` when it is selected. The other
+tools must be installed and on `PATH`:
 
 | Tool | Command |
 | --- | --- |
+| pdh | `pdh create --mode balanced`, `pdh extract -C` |
 | zstd-1 | `zstd -1` |
 | zstd-19 | `zstd -19 -T1` |
 | gzip-9 | `gzip -9` |
@@ -61,7 +66,10 @@ The tools must be installed and on `PATH`:
 | 7z-9 | `7z a -t7z -mx=9 -mmt=1` |
 
 The report records the version string each tool prints, because results from
-different versions are not comparable.
+different versions are not comparable. It also records the block size and
+history behavior for each tool. `pdh` uses balanced mode and its default 8 MiB
+block size. Its archive includes the header, metadata, and index, so the ratio
+is for the whole archive, not payload bytes alone.
 
 ## Method
 
@@ -83,7 +91,33 @@ Each run uses a fresh temporary directory. Tools run with the input file's
 directory as their working directory and receive a bare file name, so archives
 do not record absolute paths. Tools that read stdin or write stdout get a file
 handle instead of a pipe, which keeps the I/O in the measured process and avoids
-a deadlock when a pipe buffer fills.
+a deadlock when a pipe buffer fills. Tools that write to a directory, such as
+`pdh extract`, get a fresh extraction directory before each run.
+
+History behavior is reported per tool. `pdh` resets history at each block, zstd
+carries history across blocks, and gzip, xz, and 7z are single streams.
+
+## Summary metrics
+
+The report groups results by corpus and tool:
+
+- Aggregate ratio is total input bytes divided by total compressed bytes. A
+  large file can dominate it.
+- Geometric mean is `exp(mean(ln(per-file ratio)))`. Every file gets the same
+  weight, so many small files cannot be hidden by one large file.
+- Worst file is the lowest per-file ratio. Ties break by file name.
+
+Use both ratios. Aggregate ratio answers how many bytes a corpus needs;
+geometric mean answers how consistently the tool does across files. The worst
+file shows where it falls short.
+
+## Run context
+
+The report records the command line, CPU, available logical cores, memory,
+kernel, OS, architecture, and each tool version. It reads hardware details from
+`/proc` on Linux and from `sysctl` on macOS. Windows uses the processor
+identifier and `wmic` when available. Missing fields are null. Compare runs only
+when the command line, hardware, tool versions, and settings match.
 
 ## JSON output
 
@@ -93,26 +127,48 @@ a deadlock when a pipe buffer fills.
   "generated_at_unix": 1795903852,
   "os": "linux",
   "arch": "x86_64",
+  "command_line": "target/debug/xtask bench --corpus calgary",
+  "hardware": {
+    "cpu": "AMD Ryzen 7 5800X 8-Core Processor",
+    "logical_cores": 16,
+    "memory_bytes": 17179869184,
+    "kernel": "6.10.0"
+  },
   "runs": 3,
   "warmup": 1,
   "tools": [
     {
-      "name": "zstd-1",
-      "version": "*** Zstandard CLI (64-bit) v1.5.7, by Yann Collet ***",
-      "compress": "zstd -1 -q -f -o {out} {in}",
-      "decompress": "zstd -d -q -f -o {out} {in}"
+      "name": "pdh",
+      "version": "pdh 0.1.0 (format 0.1)",
+      "block_size": 8388608,
+      "history": "resets_per_block",
+      "compress": "pdh create --mode balanced {out} {in}",
+      "decompress": "pdh extract -C {out} {in}"
     }
   ],
   "results": [
     {
       "corpus": "calgary",
       "file": "BOOK1",
-      "tool": "zstd-1",
+      "tool": "pdh",
       "input_bytes": 768771,
-      "compressed_bytes": 312000,
-      "ratio": 2.46,
-      "compress_mbps": 400.0,
-      "decompress_mbps": 800.0
+      "compressed_bytes": 261000,
+      "ratio": 2.95,
+      "compress_mbps": 0.8,
+      "decompress_mbps": 15.6
+    }
+  ],
+  "summaries": [
+    {
+      "corpus": "calgary",
+      "tool": "pdh",
+      "files": 14,
+      "input_bytes": 3145728,
+      "compressed_bytes": 864512,
+      "aggregate_ratio": 3.63,
+      "geometric_mean": 3.60,
+      "worst_file": "GEO",
+      "worst_ratio": 1.70
     }
   ]
 }
@@ -125,8 +181,11 @@ removing one requires a new version.
 
 - Only wall-clock time is measured. Peak memory, CPU time, and instruction
   counts are not.
+- `pdh` ratio uses the whole archive, including container metadata. The
+  whole-file gap report will measure payload bytes separately.
 - Reference tools are single-threaded here so the numbers compare fairly.
 - The corpus is small by modern standards. It is meant to catch regressions and
   guide design, not to predict performance on every workload.
-- Results depend on the machine, the filesystem, and the tool versions. Keep
-  those fixed when comparing runs.
+- Results depend on the machine, the filesystem, the tool versions, and the
+  command line. Keep those fixed when comparing runs. On Linux, pin the process
+  to one core and use the performance governor when a run needs to be stable.

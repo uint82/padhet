@@ -5,6 +5,7 @@ use std::process::ExitStatus;
 use thiserror::Error;
 
 use crate::manifest::ManifestError;
+use crate::pdh::BuildError;
 use crate::tool::ToolError;
 
 #[derive(Debug, Clone, Copy)]
@@ -28,6 +29,8 @@ pub enum BenchError {
     Manifest(#[from] ManifestError),
     #[error(transparent)]
     Tool(#[from] ToolError),
+    #[error(transparent)]
+    Pdh(#[from] BuildError),
     #[error("corpus `{name}` is not downloaded; run `cargo xtask corpus fetch --corpus {name}`")]
     MissingCorpus { name: String },
     #[error("corpus `{name}` is missing `{path}`")]

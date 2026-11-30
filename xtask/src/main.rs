@@ -1,9 +1,12 @@
 mod bench;
 mod cli;
+mod context;
 mod corpus;
 mod download;
 mod format;
+mod hardware;
 mod manifest;
+mod pdh;
 mod report;
 mod sha256;
 mod tool;
