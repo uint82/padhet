@@ -25,7 +25,7 @@ const TEMP_ATTEMPTS: u8 = 16;
 pub fn run(args: CreateArgs) -> Result<(), CliError> {
     let codec = codec(args.mode)?;
     let cwd = std::env::current_dir()?;
-    let archive_path = absolute_archive(&args.archive, &cwd)?;
+    let archive_path = absolute_archive(&args.archive)?;
     check_destination(&args.archive, args.force)?;
     let entries = collect::collect(&args.paths, &cwd, Some(&archive_path))?;
     publish(&args.archive, args.force, |file| {
@@ -44,17 +44,13 @@ fn codec(mode: Mode) -> Result<Codec, CliError> {
     }
 }
 
-fn absolute_archive(archive: &Path, cwd: &Path) -> Result<PathBuf, CliError> {
-    // Resolve the parent so the output can be compared with walked paths.
-    let name = archive
-        .file_name()
-        .ok_or_else(|| CliError::General("archive path must name a file".into()))?;
-    let parent = archive
-        .parent()
-        .filter(|path| !path.as_os_str().is_empty())
-        .unwrap_or(Path::new("."));
-    let parent = fs::canonicalize(cwd.join(parent))?;
-    Ok(parent.join(name))
+fn absolute_archive(archive: &Path) -> Result<PathBuf, CliError> {
+    if archive.file_name().is_none() {
+        return Err(CliError::General("archive path must name a file".into()));
+    }
+    // Stay lexical: canonicalize returns a \\?\ path on Windows that never
+    // matches a path produced by read_dir.
+    Ok(std::path::absolute(archive)?)
 }
 
 fn check_destination(archive: &Path, force: bool) -> Result<(), CliError> {
