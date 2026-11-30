@@ -46,6 +46,34 @@ fn create_stores_a_file_with_a_balanced_header() {
 }
 
 #[test]
+fn create_stores_an_empty_file() {
+    let dir = tempfile::tempdir().unwrap();
+    fs::write(dir.path().join("empty"), b"").unwrap();
+    let archive = dir.path().join("out.pdh");
+
+    pdh_in(dir.path())
+        .args(["create", "out.pdh", "empty"])
+        .assert()
+        .success();
+
+    let entries = entries(&archive);
+    assert_eq!(entries.len(), 1);
+    assert_eq!(entries[0].size, 0);
+    assert_eq!(read_file(&archive, "empty"), b"");
+}
+
+#[test]
+fn create_reports_a_missing_output_directory() {
+    let dir = tempfile::tempdir().unwrap();
+    fs::write(dir.path().join("input.txt"), b"hello").unwrap();
+
+    pdh_in(dir.path())
+        .args(["create", "missing/out.pdh", "input.txt"])
+        .assert()
+        .code(5);
+}
+
+#[test]
 fn create_uses_store_mode_when_requested() {
     let dir = tempfile::tempdir().unwrap();
     fs::write(dir.path().join("input.txt"), b"hello").unwrap();
@@ -107,6 +135,41 @@ fn create_replaces_an_existing_archive_with_force() {
 }
 
 #[test]
+fn create_skips_the_archive_when_it_is_inside_the_input() {
+    let dir = tempfile::tempdir().unwrap();
+    fs::write(dir.path().join("input.txt"), b"hello").unwrap();
+    let archive = dir.path().join("out.pdh");
+
+    pdh_in(dir.path())
+        .args(["create", "out.pdh", "input.txt"])
+        .assert()
+        .success();
+    pdh_in(dir.path())
+        .args(["create", "--force", "out.pdh", "."])
+        .assert()
+        .success();
+
+    let entries = entries(&archive);
+    assert_eq!(entries.len(), 1);
+    assert_eq!(entries[0].path, "input.txt");
+    assert_eq!(read_file(&archive, "input.txt"), b"hello");
+}
+
+#[test]
+fn create_keeps_the_old_archive_when_inputs_fail() {
+    let dir = tempfile::tempdir().unwrap();
+    let archive = dir.path().join("out.pdh");
+    fs::write(&archive, b"old").unwrap();
+
+    pdh_in(dir.path())
+        .args(["create", "--force", "out.pdh", "missing.txt"])
+        .assert()
+        .code(5);
+
+    assert_eq!(fs::read(&archive).unwrap(), b"old");
+}
+
+#[test]
 fn create_stores_paths_relative_to_the_working_directory() {
     let dir = tempfile::tempdir().unwrap();
     fs::write(dir.path().join("a.txt"), b"a").unwrap();
@@ -124,6 +187,32 @@ fn create_stores_paths_relative_to_the_working_directory() {
         .map(|entry| entry.path)
         .collect::<Vec<_>>();
     assert_eq!(paths, ["a.txt", "z", "z/b.txt"]);
+}
+
+#[test]
+fn create_stores_absolute_inputs_under_their_common_parent() {
+    let dir = tempfile::tempdir().unwrap();
+    let a = dir.path().join("a");
+    let b = dir.path().join("b");
+    fs::create_dir(&a).unwrap();
+    fs::create_dir(&b).unwrap();
+    fs::write(a.join("one.txt"), b"one").unwrap();
+    fs::write(b.join("two.txt"), b"two").unwrap();
+    let archive = dir.path().join("out.pdh");
+
+    pdh_in(dir.path())
+        .arg("create")
+        .arg("out.pdh")
+        .arg(&a)
+        .arg(&b)
+        .assert()
+        .success();
+
+    let paths = entries(&archive)
+        .into_iter()
+        .map(|entry| entry.path)
+        .collect::<Vec<_>>();
+    assert_eq!(paths, ["a", "a/one.txt", "b", "b/two.txt"]);
 }
 
 #[test]
@@ -182,6 +271,89 @@ fn create_accepts_repeated_inputs_once() {
         .success();
 
     assert_eq!(entries(&archive).len(), 1);
+}
+
+#[cfg(unix)]
+#[test]
+fn create_rejects_non_utf8_names() {
+    use std::ffi::OsString;
+    use std::os::unix::ffi::OsStringExt;
+
+    let dir = tempfile::tempdir().unwrap();
+    let name = OsString::from_vec(b"bad\xff.txt".to_vec());
+    fs::write(dir.path().join(name), b"x").unwrap();
+    let archive = dir.path().join("out.pdh");
+
+    pdh_in(dir.path())
+        .args(["create", "out.pdh", "."])
+        .assert()
+        .code(6)
+        .stderr(predicate::str::contains("UTF-8"));
+
+    assert!(!archive.exists());
+}
+
+#[cfg(unix)]
+#[test]
+fn create_stores_hardlinks_once() {
+    let dir = tempfile::tempdir().unwrap();
+    let first = dir.path().join("a.txt");
+    fs::write(&first, b"shared").unwrap();
+    fs::hard_link(&first, dir.path().join("b.txt")).unwrap();
+    let archive = dir.path().join("out.pdh");
+
+    pdh_in(dir.path())
+        .args(["create", "out.pdh", "."])
+        .assert()
+        .success();
+
+    let entries = entries(&archive);
+    assert_eq!(entries.len(), 2);
+    assert_eq!(entries[0].path, "a.txt");
+    assert_eq!(entries[0].entry_type, EntryType::File);
+    assert_eq!(entries[1].path, "b.txt");
+    assert_eq!(entries[1].entry_type, EntryType::Hardlink);
+    assert_eq!(entries[1].link_target.as_deref(), Some("a.txt"));
+    assert_eq!(read_file(&archive, "a.txt"), b"shared");
+}
+
+#[cfg(unix)]
+#[test]
+fn create_stores_symlink_targets() {
+    use std::os::unix::fs::symlink;
+
+    let dir = tempfile::tempdir().unwrap();
+    fs::write(dir.path().join("target.txt"), b"target").unwrap();
+    symlink("target.txt", dir.path().join("link.txt")).unwrap();
+    let archive = dir.path().join("out.pdh");
+
+    pdh_in(dir.path())
+        .args(["create", "out.pdh", "link.txt"])
+        .assert()
+        .success();
+
+    let entries = entries(&archive);
+    assert_eq!(entries.len(), 1);
+    assert_eq!(entries[0].path, "link.txt");
+    assert_eq!(entries[0].entry_type, EntryType::Symlink);
+    assert_eq!(entries[0].link_target.as_deref(), Some("target.txt"));
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn create_rejects_paths_that_normalize_to_the_same_name() {
+    let dir = tempfile::tempdir().unwrap();
+    fs::write(dir.path().join("cafe\u{301}.txt"), b"a").unwrap();
+    fs::write(dir.path().join("caf\u{e9}.txt"), b"b").unwrap();
+    let archive = dir.path().join("out.pdh");
+
+    pdh_in(dir.path())
+        .args(["create", "out.pdh", "."])
+        .assert()
+        .code(1)
+        .stderr(predicate::str::contains("duplicate"));
+
+    assert!(!archive.exists());
 }
 
 #[cfg(unix)]
