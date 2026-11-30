@@ -1,5 +1,6 @@
 //! Core types for reading and writing `.pdh` archives.
 
+pub mod extract;
 pub mod format;
 pub mod safety;
 

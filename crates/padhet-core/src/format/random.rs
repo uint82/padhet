@@ -153,6 +153,19 @@ impl<R: Read + Seek> RandomAccessReader<R> {
         self.entries.iter().position(|entry| entry.path == path)
     }
 
+    /// Returns the stored bytes used by the entry at `index`.
+    ///
+    /// The first call scans block headers. Entries without extents return zero.
+    pub(crate) fn stored_len(&mut self, index: usize) -> Result<u64, ReadError> {
+        match self.entries.get(index) {
+            None => return Err(ReadError::Invalid("entry index", index as u64)),
+            Some(entry) if entry.extents.is_empty() => return Ok(0),
+            Some(_) => {}
+        }
+        self.ensure_blocks()?;
+        self.entry_stored_len(index)
+    }
+
     /// Reads the data of the entry at `index`.
     ///
     /// Directories return an empty buffer. Symlinks and hardlinks expose
