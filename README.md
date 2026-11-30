@@ -129,7 +129,7 @@ pull request.
 - [x] Add `pdh info`: header fields, entry count, and total size.
 - [x] Add `pdh test`: read every entry, verify CRCs, and exit 3 on integrity
   failure.
-- [ ] Add extraction planning: resolve the extraction root, validate every
+- [x] Add extraction planning: resolve the extraction root, validate every
   name and link target, require hardlink targets to name extracted entries,
   enforce entry count, size, and ratio limits, reject device, FIFO, and socket
   entries, and check collisions before writing.
