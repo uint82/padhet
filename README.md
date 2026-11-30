@@ -4,7 +4,9 @@ Padhet is an open source, cross-platform command line archiver and Rust
 library. It ships its own container format, `.pdh`, designed for strong
 compression, safe extraction, and long term archival.
 
-Status: pre-alpha, design phase. The codec and CLI are not implemented yet.
+Status: alpha. `pdh` can create, list, inspect, verify, and extract `.pdh`
+archives on Linux, macOS, and Windows. The format and CLI may change before
+1.0. Encryption, append, recovery, threading, and max mode are not implemented.
 
 ## Why another archiver
 
@@ -29,16 +31,52 @@ Padhet aims for a modern format with:
 | Max mode decode | 5 MB/s minimum, documented |
 | Safety | no path traversal, no silent overwrite, fuzz clean |
 
-## Planned CLI
+## CLI (alpha)
 
-```text
-pdh create archive.pdh dir/ file.txt
-pdh extract archive.pdh
-pdh list archive.pdh
-pdh test archive.pdh
+Build the binary from the workspace:
+
+```sh
+cargo build --release
+target/release/pdh --help
 ```
 
-These commands are planned, not implemented.
+Or install it from this checkout:
+
+```sh
+cargo install --path crates/padhet-cli
+```
+
+| Command | Purpose |
+| --- | --- |
+| `pdh create <archive> <paths...>` | Create an archive from files and directories. |
+| `pdh extract <archive>` | Extract every entry. |
+| `pdh list [--json] <archive>` | List entries as text or JSON lines. |
+| `pdh info <archive>` | Show header fields and totals. |
+| `pdh test <archive>` | Verify entry data and CRCs. |
+
+```sh
+pdh create backup.pdh projects/ notes.txt
+pdh list backup.pdh
+pdh test backup.pdh
+pdh extract backup.pdh -C /tmp/backup
+```
+
+`create` uses balanced compression by default. Use `--mode store`, `--mode
+fast`, or `--mode balanced` to choose another mode, and `--force` to replace an
+existing archive.
+
+`extract` defaults to the current directory. Existing paths are skipped unless
+`--overwrite always` is set. `--overwrite ask` prompts only when stdin is a
+terminal and otherwise skips like `never`. `--preserve all|mode|none` controls
+mode and mtime restoration. Absolute paths, `..` components, and links that
+resolve outside the extraction root are rejected.
+
+Results go to stdout and diagnostics go to stderr. Exit codes are stable; see
+the [CLI specification](docs/design/cli.md) for the full list. Run `pdh
+<command> --help` for every option supported by this build.
+
+Selected-entry extraction, max mode, encryption, append, recovery, and
+threading are not implemented yet.
 
 ## Design
 
@@ -140,12 +178,12 @@ pull request.
   default.
 - [x] Add `pdh extract`: `-C`, `--overwrite never|always|ask`, and `--preserve`.
   Default to never overwriting.
-- [ ] Add edge case tests: empty archive, spaces and Unicode, absolute and
+- [x] Add edge case tests: empty archive, spaces and Unicode, absolute and
   Windows-reserved paths, traversal, symlink and hardlink escape, duplicate
   entries, overwrite refusal, truncated archive, permissions, partial
   extraction cleanup, JSON output, TTY-aware progress, stdout/stderr
   separation, and exit codes.
-- [ ] Document the alpha CLI in the README and mark this phase complete.
+- [x] Document the alpha CLI in the README and mark this phase complete.
 
 Acceptance: `pdh create`, `list`, `extract`, `test`, and `info` work on Linux,
 macOS, and Windows; no path escapes; no silent overwrite; exit codes match
