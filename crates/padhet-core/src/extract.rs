@@ -3,7 +3,7 @@
 //! A plan resolves the extraction root and validates archive metadata before
 //! any file is created. It rejects unsafe paths and link targets, unsupported
 //! entry types, path collisions, and archives that exceed the configured
-//! resource limits. Writing the planned entries is a separate step.
+//! resource limits. [`ExtractPlan::extract`] writes the planned entries.
 //!
 //! Plans are ordered for writing: directories first, then files, hardlinks,
 //! and symlinks. Every hardlink target is a regular file entry that appears
@@ -12,6 +12,7 @@
 mod error;
 mod paths;
 mod plan;
+mod write;
 
 #[cfg(test)]
 mod tests;
@@ -69,6 +70,8 @@ pub struct ExtractPlan {
     root: PathBuf,
     entries: Vec<PlannedEntry>,
     total_size: u64,
+    paths: Vec<String>,
+    link_targets: Vec<Option<String>>,
 }
 
 /// One entry in an extraction plan.
