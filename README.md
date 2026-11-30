@@ -118,7 +118,7 @@ pull request.
   directories and assert stdout, stderr, and exit codes.
 - [x] Add streaming file input to `padhet-core` so `create` does not read whole
   files into memory.
-- [ ] Add `pdh create`: walk paths, normalize stored paths to NFC, record mode,
+- [x] Add `pdh create`: walk paths, normalize stored paths to NFC, record mode,
   mtime, uid and gid where available, and link targets, handle directories,
   files, symlinks, and hardlinks, sort entries, default to balanced mode and
   defer solid and filters until the writer supports them, refuse to replace an
