@@ -15,7 +15,7 @@ pub(crate) use crc32c::crc32c as crc32c_checksum;
 pub use error::WriteError;
 pub use limits::ReadLimits;
 pub use metadata::Metadata;
-pub use random::{Entry, EntryType, RandomAccessReader};
+pub use random::{Entry, EntryStats, EntryType, RandomAccessReader};
 pub use read_error::ReadError;
 pub use reader::{ArchiveHeader, Block, Reader};
 pub use writer::{WriteOptions, Writer};

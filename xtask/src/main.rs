@@ -4,6 +4,7 @@ mod context;
 mod corpus;
 mod download;
 mod format;
+mod gap;
 mod hardware;
 mod manifest;
 mod pdh;
@@ -53,12 +54,36 @@ fn run() -> Result<(), AppError> {
             },
             json.as_deref(),
         ),
+        cli::Command::Gap {
+            corpora,
+            runs,
+            warmup,
+            json,
+        } => run_gap(
+            &workspace_root(),
+            &gap::Options {
+                corpora,
+                runs,
+                warmup,
+            },
+            json.as_deref(),
+        ),
     }
 }
 
 fn run_bench(root: &Path, options: &bench::Options, json: Option<&Path>) -> Result<(), AppError> {
     let manifest = Manifest::load(&root.join(manifest::MANIFEST_PATH))?;
     let report = bench::run(root, &manifest, options)?;
+    print!("{report}");
+    if let Some(path) = json {
+        report.write_json(path)?;
+    }
+    Ok(())
+}
+
+fn run_gap(root: &Path, options: &gap::Options, json: Option<&Path>) -> Result<(), AppError> {
+    let manifest = Manifest::load(&root.join(manifest::MANIFEST_PATH))?;
+    let report = gap::run(root, &manifest, options)?;
     print!("{report}");
     if let Some(path) = json {
         report.write_json(path)?;

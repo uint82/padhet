@@ -11,6 +11,7 @@ The runner lives in `xtask`:
 cargo xtask corpus list
 cargo xtask corpus fetch
 cargo xtask bench
+cargo xtask gap
 ```
 
 ## Corpus
@@ -51,6 +52,23 @@ cargo xtask bench --json bench/results/local.json
 `--corpus` and `--tool` accept repeated values. With neither flag, every corpus
 and tool runs. Defaults are 3 timed runs and 1 warmup run. Results go to stdout
 as Markdown; `--json` also writes the same data as JSON.
+
+The gap report is a focused run of `pdh` at 8, 32, and 64 MiB block sizes
+on Silesia and enwik8. It defaults to one timed run with no warmup because the
+full run is slow:
+
+```sh
+cargo xtask gap --json bench/results/gap.json
+cargo xtask gap --corpus enwik8 --runs 3 --warmup 1
+```
+
+`--corpus`, `--runs`, `--warmup`, and `--json` behave as they do for `bench`.
+The report measures stored block payload bytes, excluding block headers,
+metadata, and the index. It records aggregate payload ratio, worst file,
+encode and decode throughput, peak RSS, block count, and block boundaries.
+Boundaries are blocks minus one per file: a file that fits in one block
+exercises no block boundary. Peak RSS comes from `wait4` on Linux; other
+platforms report `n/a`.
 
 `pdh` is built automatically with
 `cargo build --release --locked -p padhet-cli` when it is selected. The other
@@ -179,10 +197,10 @@ removing one requires a new version.
 
 ## Limits
 
-- Only wall-clock time is measured. Peak memory, CPU time, and instruction
-  counts are not.
-- `pdh` ratio uses the whole archive, including container metadata. The
-  whole-file gap report will measure payload bytes separately.
+- The bench report measures wall-clock time only. The gap report also records
+  peak RSS; CPU time and instruction counts are not measured.
+- `pdh` ratio uses the whole archive, including container metadata. The gap
+  report measures payload bytes separately.
 - Reference tools are single-threaded here so the numbers compare fairly.
 - The corpus is small by modern standards. It is meant to catch regressions and
   guide design, not to predict performance on every workload.

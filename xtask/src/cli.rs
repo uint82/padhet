@@ -8,11 +8,14 @@ Usage:
   cargo xtask corpus fetch [--corpus NAME]...
   cargo xtask corpus verify [--corpus NAME]...
   cargo xtask bench [--corpus NAME]... [--tool NAME]... [--runs N] [--warmup N] [--json PATH]
+  cargo xtask gap [--corpus NAME]... [--runs N] [--warmup N] [--json PATH]
   cargo xtask --help
 ";
 
 const DEFAULT_RUNS: u32 = 3;
 const DEFAULT_WARMUP: u32 = 1;
+const DEFAULT_GAP_RUNS: u32 = 1;
+const DEFAULT_GAP_WARMUP: u32 = 0;
 
 #[derive(Debug, PartialEq, Eq)]
 pub enum Command {
@@ -27,6 +30,12 @@ pub enum Command {
     Bench {
         corpora: Vec<String>,
         tools: Vec<String>,
+        runs: u32,
+        warmup: u32,
+        json: Option<PathBuf>,
+    },
+    Gap {
+        corpora: Vec<String>,
         runs: u32,
         warmup: u32,
         json: Option<PathBuf>,
@@ -56,6 +65,7 @@ pub fn parse(args: impl IntoIterator<Item = String>) -> Result<Command, UsageErr
         "--help" | "-h" => Ok(Command::Help),
         "corpus" => parse_corpus(args),
         "bench" => parse_bench(args),
+        "gap" => parse_gap(args),
         other => Err(UsageError::UnknownCommand(other.to_owned())),
     }
 }
@@ -104,6 +114,35 @@ fn parse_bench(mut args: impl Iterator<Item = String>) -> Result<Command, UsageE
     Ok(Command::Bench {
         corpora,
         tools,
+        runs,
+        warmup,
+        json,
+    })
+}
+
+fn parse_gap(mut args: impl Iterator<Item = String>) -> Result<Command, UsageError> {
+    let mut corpora = Vec::new();
+    let mut runs = DEFAULT_GAP_RUNS;
+    let mut warmup = DEFAULT_GAP_WARMUP;
+    let mut json = None;
+
+    while let Some(argument) = args.next() {
+        match argument.as_str() {
+            "--help" | "-h" => return Ok(Command::Help),
+            "--corpus" => corpora.push(args.next().ok_or(UsageError::MissingValue("--corpus"))?),
+            "--runs" => runs = parse_count(&mut args, "--runs", 1)?,
+            "--warmup" => warmup = parse_count(&mut args, "--warmup", 0)?,
+            "--json" => {
+                json = Some(PathBuf::from(
+                    args.next().ok_or(UsageError::MissingValue("--json"))?,
+                ));
+            }
+            other => return Err(UsageError::UnexpectedArgument(other.to_owned())),
+        }
+    }
+
+    Ok(Command::Gap {
+        corpora,
         runs,
         warmup,
         json,

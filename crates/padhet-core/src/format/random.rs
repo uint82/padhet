@@ -78,6 +78,15 @@ pub struct Entry {
     extents: Vec<Extent>,
 }
 
+/// Payload bytes and block count for one entry.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+pub struct EntryStats {
+    /// Stored payload bytes, excluding block headers.
+    pub stored_bytes: u64,
+    /// Number of distinct data blocks the entry references.
+    pub blocks: u32,
+}
+
 /// Reads individual entries from a seekable `.pdh` archive.
 ///
 /// Opening reads the header, footer, and entry index. Block headers are
@@ -157,13 +166,7 @@ impl<R: Read + Seek> RandomAccessReader<R> {
     ///
     /// The first call scans block headers. Entries without extents return zero.
     pub(crate) fn stored_len(&mut self, index: usize) -> Result<u64, ReadError> {
-        match self.entries.get(index) {
-            None => return Err(ReadError::Invalid("entry index", index as u64)),
-            Some(entry) if entry.extents.is_empty() => return Ok(0),
-            Some(_) => {}
-        }
-        self.ensure_blocks()?;
-        self.entry_stored_len(index)
+        self.entry_stats(index).map(|stats| stats.stored_bytes)
     }
 
     /// Reads the data of the entry at `index`.
@@ -185,8 +188,7 @@ impl<R: Read + Seek> RandomAccessReader<R> {
             return Ok(Vec::new());
         }
         let size = entry.size;
-        self.ensure_blocks()?;
-        let stored = self.entry_stored_len(index)?;
+        let stored = self.entry_stats(index)?.stored_bytes;
         self.limits.check_entry(size, stored)?;
         let mut data = Vec::new();
         let mut cached_id = None;

@@ -149,6 +149,45 @@ fn unexpected_bench_argument_is_an_error() {
 }
 
 #[test]
+fn gap_is_a_command() {
+    assert_eq!(
+        parse_args(&["gap"]),
+        Ok(Command::Gap {
+            corpora: vec![],
+            runs: DEFAULT_GAP_RUNS,
+            warmup: DEFAULT_GAP_WARMUP,
+            json: None,
+        })
+    );
+}
+
+#[test]
+fn gap_accepts_corpora_runs_warmup_and_json() {
+    assert_eq!(
+        parse_args(&[
+            "gap", "--corpus", "enwik8", "--runs", "2", "--warmup", "1", "--json", "gap.json",
+        ]),
+        Ok(Command::Gap {
+            corpora: vec!["enwik8".to_owned()],
+            runs: 2,
+            warmup: 1,
+            json: Some(PathBuf::from("gap.json")),
+        })
+    );
+}
+
+#[test]
+fn gap_rejects_zero_runs() {
+    assert_eq!(
+        parse_args(&["gap", "--runs", "0"]),
+        Err(UsageError::InvalidValue {
+            flag: "--runs",
+            value: "0".to_owned(),
+        })
+    );
+}
+
+#[test]
 fn missing_corpus_value_is_an_error() {
     assert_eq!(
         parse_args(&["corpus", "fetch", "--corpus"]),

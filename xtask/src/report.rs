@@ -98,12 +98,7 @@ impl Report {
     }
 
     pub fn write_json(&self, path: &Path) -> Result<(), ReportError> {
-        let mut text = serde_json::to_string_pretty(self)?;
-        text.push('\n');
-        fs::write(path, text).map_err(|source| ReportError::Write {
-            path: path.to_path_buf(),
-            source,
-        })
+        write_json_value(self, path)
     }
 
     fn write_header(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -186,7 +181,16 @@ fn block_size_label(block_size: Option<u32>) -> String {
         .unwrap_or_else(|| "n/a".to_owned())
 }
 
-fn unix_time() -> u64 {
+pub(crate) fn write_json_value<T: Serialize>(value: &T, path: &Path) -> Result<(), ReportError> {
+    let mut text = serde_json::to_string_pretty(value)?;
+    text.push('\n');
+    fs::write(path, text).map_err(|source| ReportError::Write {
+        path: path.to_path_buf(),
+        source,
+    })
+}
+
+pub(crate) fn unix_time() -> u64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map(|duration| duration.as_secs())
