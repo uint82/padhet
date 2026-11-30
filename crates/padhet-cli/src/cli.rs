@@ -7,7 +7,10 @@ use std::path::PathBuf;
 use std::sync::LazyLock;
 
 use clap::{Args, Parser, Subcommand, ValueEnum};
-use padhet_core::format::{FORMAT_MAJOR, FORMAT_MINOR};
+use padhet_core::format::{DEFAULT_BLOCK_SIZE, FORMAT_MAJOR, FORMAT_MINOR, MAX_BLOCK_SIZE};
+
+const KIB: u64 = 1024;
+const MIB: u64 = 1024 * 1024;
 
 /// Archive tool for the .pdh format.
 #[derive(Debug, Parser)]
@@ -45,6 +48,16 @@ pub struct CreateArgs {
     /// Compression mode.
     #[arg(long, value_enum, default_value_t = Mode::Balanced)]
     pub mode: Mode,
+    /// Uncompressed block target, for example 4MiB or 4194304.
+    ///
+    /// Defaults to 8 MiB. Values above 64 MiB are rejected.
+    #[arg(
+        long,
+        value_name = "SIZE",
+        default_value_t = DEFAULT_BLOCK_SIZE,
+        value_parser = parse_block_size
+    )]
+    pub block_size: u32,
     /// Replace an existing archive.
     #[arg(long)]
     pub force: bool,
@@ -126,4 +139,95 @@ fn version() -> &'static str {
         )
     });
     VERSION.as_str()
+}
+
+fn parse_block_size(value: &str) -> Result<u32, String> {
+    let (number, unit) = split_number(value);
+    let multiplier = size_multiplier(unit)
+        .ok_or_else(|| format!("invalid block size `{value}`: use bytes, KiB, or MiB"))?;
+    let number: u64 = number
+        .parse()
+        .map_err(|_| format!("invalid block size `{value}`"))?;
+    let bytes = number
+        .checked_mul(multiplier)
+        .and_then(|bytes| u32::try_from(bytes).ok())
+        .filter(|bytes| (1..=MAX_BLOCK_SIZE).contains(bytes))
+        .ok_or_else(|| {
+            format!(
+                "block size must be between 1 and {} MiB",
+                u64::from(MAX_BLOCK_SIZE) / MIB
+            )
+        })?;
+    Ok(bytes)
+}
+
+fn split_number(value: &str) -> (&str, &str) {
+    let end = value
+        .find(|character: char| !character.is_ascii_digit())
+        .unwrap_or(value.len());
+    value.split_at(end)
+}
+
+fn size_multiplier(unit: &str) -> Option<u64> {
+    match unit.to_ascii_lowercase().as_str() {
+        "" => Some(1),
+        "k" | "kb" | "ki" | "kib" => Some(KIB),
+        "m" | "mb" | "mi" | "mib" => Some(MIB),
+        _ => None,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn block_size_accepts_bytes() {
+        assert_eq!(parse_block_size("1048576"), Ok(1024 * 1024));
+    }
+
+    #[test]
+    fn block_size_accepts_binary_suffixes() {
+        assert_eq!(parse_block_size("4MiB"), Ok(4 * 1024 * 1024));
+        assert_eq!(parse_block_size("512KiB"), Ok(512 * 1024));
+    }
+
+    #[test]
+    fn block_size_accepts_common_suffix_aliases() {
+        assert_eq!(parse_block_size("4M"), Ok(4 * 1024 * 1024));
+        assert_eq!(parse_block_size("4mb"), Ok(4 * 1024 * 1024));
+    }
+
+    #[test]
+    fn block_size_accepts_the_minimum_and_maximum() {
+        assert_eq!(parse_block_size("1"), Ok(1));
+        assert_eq!(parse_block_size("64MiB"), Ok(MAX_BLOCK_SIZE));
+    }
+
+    #[test]
+    fn block_size_rejects_zero() {
+        assert!(parse_block_size("0").is_err());
+    }
+
+    #[test]
+    fn block_size_rejects_values_above_the_maximum() {
+        assert!(parse_block_size("65MiB").is_err());
+        assert!(parse_block_size("67108865").is_err());
+    }
+
+    #[test]
+    fn block_size_rejects_unknown_units() {
+        assert!(parse_block_size("8GiB").is_err());
+    }
+
+    #[test]
+    fn block_size_rejects_a_missing_number() {
+        assert!(parse_block_size("MiB").is_err());
+        assert!(parse_block_size("").is_err());
+    }
+
+    #[test]
+    fn block_size_rejects_overflow() {
+        assert!(parse_block_size("18446744073709551616").is_err());
+    }
 }

@@ -11,7 +11,7 @@ use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
 use padhet_core::Codec;
-use padhet_core::format::{DEFAULT_BLOCK_SIZE, WriteError, WriteOptions, Writer};
+use padhet_core::format::{WriteError, WriteOptions, Writer};
 
 use crate::cli::{CreateArgs, Mode};
 use crate::error::CliError;
@@ -24,12 +24,14 @@ const TEMP_ATTEMPTS: u8 = 16;
 
 pub fn run(args: CreateArgs) -> Result<(), CliError> {
     let codec = codec(args.mode)?;
+    let block_size = args.block_size;
     let cwd = std::env::current_dir()?;
     let archive_path = absolute_archive(&args.archive)?;
     check_destination(&args.archive, args.force)?;
     let entries = collect::collect(&args.paths, &cwd, Some(&archive_path))?;
     publish(&args.archive, args.force, |file| {
-        write_archive(file, &entries, codec)
+        let options = write_options(block_size, codec)?;
+        write_archive(file, &entries, options)
     })
 }
 
@@ -69,13 +71,20 @@ fn check_destination(archive: &Path, force: bool) -> Result<(), CliError> {
     }
 }
 
-fn write_archive(file: &mut File, entries: &[Entry], codec: Codec) -> Result<(), CliError> {
-    let options = WriteOptions {
+fn write_options(block_size: u32, codec: Codec) -> Result<WriteOptions, CliError> {
+    Ok(WriteOptions {
         archive_id: archive_id()?,
         created_unix_ms: timestamp_ms(SystemTime::now())?,
-        block_size: DEFAULT_BLOCK_SIZE,
+        block_size,
         codec,
-    };
+    })
+}
+
+fn write_archive(
+    file: &mut File,
+    entries: &[Entry],
+    options: WriteOptions,
+) -> Result<(), CliError> {
     let mut writer = Writer::new(file, options).map_err(write_error)?;
     let mut links = HashMap::new();
     for entry in entries {
