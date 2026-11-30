@@ -27,7 +27,7 @@ pub enum Command {
     Extract(ExtractArgs),
     /// List entries in an archive.
     #[command(visible_alias = "l")]
-    List(ArchiveArgs),
+    List(ListArgs),
     /// Verify archive integrity.
     #[command(visible_alias = "t")]
     Test(ArchiveArgs),
@@ -64,6 +64,15 @@ pub struct ExtractArgs {
     pub archive: PathBuf,
     /// Entries to extract. Defaults to every entry.
     pub paths: Vec<PathBuf>,
+}
+
+#[derive(Debug, Args)]
+pub struct ListArgs {
+    /// Archive to read.
+    pub archive: PathBuf,
+    /// Emit one JSON object per entry.
+    #[arg(long)]
+    pub json: bool,
 }
 
 #[derive(Debug, Args)]

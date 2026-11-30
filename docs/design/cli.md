@@ -96,9 +96,16 @@ outside the root. Existing files are skipped with a warning unless
 
 ## 7. list
 
-Columns: mode, size, modified time, path. `--long` adds uid, gid, CRC, and
-method. `--json` emits one object per entry with stable field names and a
-schema version.
+Columns: mode, size, modified time in UTC, path. Directories end with `/`;
+links show ` -> target`. Control characters and newlines are escaped.
+
+`--json` emits one object per entry on stdout, one line per entry. Fields are
+`schema` (currently 1), `path`, `type`, `size`, `mode`, `mtime`, `uid`, `gid`,
+and `link_target`. `type` is one of `file`, `directory`, `symlink`, `hardlink`,
+`fifo`, `socket`, `block_device`, or `char_device`. `mtime` is UTC RFC 3339
+with milliseconds. Unknown owners and non-link entries are `null`.
+
+`--long` is planned and will add uid, gid, CRC, and method.
 
 ## 8. test
 

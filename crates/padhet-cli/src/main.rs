@@ -6,6 +6,7 @@
 mod cli;
 mod create;
 mod error;
+mod list;
 
 use std::process::ExitCode;
 
@@ -29,7 +30,7 @@ fn run(cli: Cli) -> Result<(), CliError> {
     match cli.command {
         Command::Create(args) => create::run(args),
         Command::Extract(_) => not_implemented("extract"),
-        Command::List(_) => not_implemented("list"),
+        Command::List(args) => list::run(args),
         Command::Test(_) => not_implemented("test"),
         Command::Info(_) => not_implemented("info"),
     }

@@ -93,7 +93,6 @@ fn create_without_paths_is_a_usage_error() {
 fn every_command_reports_that_it_is_not_implemented() {
     let cases: &[(&str, &[&str])] = &[
         ("extract", &["in.pdh"]),
-        ("list", &["in.pdh"]),
         ("test", &["in.pdh"]),
         ("info", &["in.pdh"]),
     ];
@@ -113,11 +112,7 @@ fn every_command_reports_that_it_is_not_implemented() {
 
 #[test]
 fn command_aliases_are_accepted() {
-    let cases: &[(&[&str], &str)] = &[
-        (&["x", "in.pdh"], "extract"),
-        (&["l", "in.pdh"], "list"),
-        (&["t", "in.pdh"], "test"),
-    ];
+    let cases: &[(&[&str], &str)] = &[(&["x", "in.pdh"], "extract"), (&["t", "in.pdh"], "test")];
 
     for &(args, name) in cases {
         pdh()
@@ -181,18 +176,19 @@ fn extract_in_a_temporary_directory_writes_no_files() {
 #[test]
 fn list_leaves_the_archive_untouched() {
     let dir = tempfile::tempdir().expect("temp dir");
+    fs::write(dir.path().join("input.txt"), b"hello").expect("input file");
+    pdh_in(dir.path())
+        .args(["create", "archive.pdh", "input.txt"])
+        .assert()
+        .success();
     let archive = dir.path().join("archive.pdh");
-    fs::write(&archive, "original").expect("archive");
+    let before = fs::read(&archive).expect("archive");
 
     pdh_in(dir.path())
         .args(["list", "archive.pdh"])
         .assert()
-        .code(6)
-        .stdout(predicate::str::is_empty())
-        .stderr(predicate::str::contains("list is not implemented yet"));
+        .success()
+        .stdout(predicate::str::contains("input.txt"));
 
-    assert_eq!(
-        fs::read_to_string(&archive).expect("read archive"),
-        "original"
-    );
+    assert_eq!(fs::read(&archive).expect("archive"), before);
 }
