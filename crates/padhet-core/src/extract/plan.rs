@@ -29,14 +29,23 @@ impl ExtractPlan {
         };
         check_ratios(reader, &collected.files, options.read_limits.max_ratio)?;
         let total_size = collected.total_size;
-        let entries = {
-            let entries = reader.entries();
-            order_entries(entries, collected, &hardlinks)
+        let (entries, paths, link_targets) = {
+            let archive = reader.entries();
+            (
+                order_entries(archive, collected, &hardlinks),
+                archive.iter().map(|entry| entry.path.clone()).collect(),
+                archive
+                    .iter()
+                    .map(|entry| entry.link_target.clone())
+                    .collect(),
+            )
         };
         Ok(Self {
             root,
             entries,
             total_size,
+            paths,
+            link_targets,
         })
     }
 }

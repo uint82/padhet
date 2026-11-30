@@ -144,6 +144,89 @@ impl Error for PlanError {
     }
 }
 
+/// Why planned entries could not be extracted.
+#[derive(Debug)]
+#[non_exhaustive]
+pub enum ExtractError {
+    /// An entry's data could not be read.
+    Read {
+        /// Entry path.
+        path: String,
+        /// Underlying archive error.
+        source: ReadError,
+    },
+    /// A filesystem operation failed.
+    Io {
+        /// Destination path.
+        path: PathBuf,
+        /// Underlying filesystem error.
+        source: io::Error,
+    },
+    /// A destination path already exists.
+    Exists(PathBuf),
+    /// A destination component is not a real directory.
+    UnsafePath(PathBuf),
+    /// A modification time cannot be represented.
+    InvalidTime(i64),
+    /// The plan does not describe the supplied archive reader.
+    Mismatch,
+    /// Extraction failed and cleanup also failed.
+    Cleanup {
+        /// Path that could not be removed.
+        path: PathBuf,
+        /// Underlying cleanup error.
+        source: io::Error,
+        /// Extraction error that triggered cleanup.
+        original: Box<ExtractError>,
+    },
+}
+
+impl fmt::Display for ExtractError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Read { path, source } => {
+                write!(f, "cannot read entry `{path}`: {source}")
+            }
+            Self::Io { path, source } => {
+                write!(f, "cannot write `{}`: {source}", path.display())
+            }
+            Self::Exists(path) => {
+                write!(f, "destination `{}` already exists", path.display())
+            }
+            Self::UnsafePath(path) => {
+                write!(
+                    f,
+                    "destination `{}` is not a safe directory",
+                    path.display()
+                )
+            }
+            Self::InvalidTime(ms) => {
+                write!(f, "cannot represent modification time {ms} ms")
+            }
+            Self::Mismatch => f.write_str("extraction plan does not match the archive"),
+            Self::Cleanup {
+                path,
+                source,
+                original,
+            } => write!(
+                f,
+                "cannot remove `{}` after extraction failed: {source} ({original})",
+                path.display()
+            ),
+        }
+    }
+}
+
+impl Error for ExtractError {
+    fn source(&self) -> Option<&(dyn Error + 'static)> {
+        match self {
+            Self::Read { source, .. } => Some(source),
+            Self::Io { source, .. } | Self::Cleanup { source, .. } => Some(source),
+            _ => None,
+        }
+    }
+}
+
 fn entry_type_name(entry_type: EntryType) -> &'static str {
     match entry_type {
         EntryType::File => "file",

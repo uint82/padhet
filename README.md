@@ -133,7 +133,7 @@ pull request.
   name and link target, require hardlink targets to name extracted entries,
   enforce entry count, size, and ratio limits, reject device, FIFO, and socket
   entries, and check collisions before writing.
-- [ ] Add extraction writes: create directories first, open files with
+- [x] Add extraction writes: create directories first, open files with
   no-follow semantics, create hardlinks after files and symlinks last, publish
   each file with a temporary file in the target directory plus rename, clean up
   on failure, and apply mode and mtime with setuid and setgid stripped by

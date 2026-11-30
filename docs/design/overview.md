@@ -75,7 +75,7 @@ Cargo workspace:
 | `crypto` | AEAD, Argon2id, key handling |
 | `meta` | portable metadata plus platform TLVs |
 | `safety` | path validation, ratio limits, resource budgets |
-| `extract` | extraction planning and collision checks |
+| `extract` | extraction planning, collision checks, and writes |
 | `io` | streaming reader and writer traits |
 
 The CLI and library share one extraction pipeline. The CLI only adds parsing,
