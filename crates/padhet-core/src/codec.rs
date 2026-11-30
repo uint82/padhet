@@ -76,4 +76,5 @@ pub(crate) mod greedy_parser;
 pub(crate) mod match_finder;
 pub(crate) mod optimal_parser;
 pub(crate) mod range;
+pub(crate) mod state;
 pub(crate) mod token_coder;

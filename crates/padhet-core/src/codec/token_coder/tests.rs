@@ -2,6 +2,7 @@ use super::{TokenModel, TokenPrices};
 use crate::codec::CodecError;
 use crate::codec::optimal_parser::{PriceModel, Token};
 use crate::codec::range::{Decoder, Encoder};
+use crate::codec::state::CoderState;
 
 fn encode_tokens(tokens: &[Token], data: &[u8]) -> Vec<u8> {
     let mut model = TokenModel::new();
@@ -195,7 +196,8 @@ fn a_near_match_is_cheaper_than_a_far_match() {
     let data = b"abcdabcdabcd";
     let model = TokenModel::new();
     let prices = TokenPrices::new(&model, data);
-    assert!(prices.price_match(8, 4, 4) < prices.price_match(8, 4, 100));
+    let state = CoderState::new();
+    assert!(prices.price_match(8, 4, 4, state) < prices.price_match(8, 4, 100, state));
 }
 
 #[test]
@@ -203,8 +205,9 @@ fn literal_prices_are_positive() {
     let data = b"hello";
     let model = TokenModel::new();
     let prices = TokenPrices::new(&model, data);
-    assert!(prices.price_literal(0, b'h') > 0);
-    assert!(prices.price_literal(4, b'o') > 0);
+    let state = CoderState::new();
+    assert!(prices.price_literal(0, b'h', state) > 0);
+    assert!(prices.price_literal(4, b'o', state) > 0);
 }
 
 #[test]

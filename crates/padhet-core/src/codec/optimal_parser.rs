@@ -5,11 +5,11 @@
 //! parser would take the longest match now; this one is willing to take a
 //! shorter one if it leaves the next position cheaper.
 //!
-//! Rep matches are not modelled. The parser emits plain matches, and the block
-//! codec can still encode a match whose distance equals a recent distance as a
-//! rep.
+//! Each path keeps its own coder state and recent distances, so a match is
+//! priced as a rep exactly when the encoder will code it as one.
 
-use super::match_finder::{MIN_MATCH_LEN, Match};
+use super::match_finder::{MAX_MATCH_LEN, MIN_MATCH_LEN, Match, match_length};
+use super::state::CoderState;
 
 const INFINITY: u32 = u32::MAX;
 
@@ -18,12 +18,12 @@ const INFINITY: u32 = u32::MAX;
 /// The parser calls these while exploring, so a price must depend only on its
 /// arguments, not on call order.
 pub(crate) trait PriceModel {
-    /// Price of coding `byte` as a literal at `position`.
-    fn price_literal(&self, position: usize, byte: u8) -> u32;
+    /// Price of coding `byte` as a literal at `position`, coming from `state`.
+    fn price_literal(&self, position: usize, byte: u8, state: CoderState) -> u32;
 
     /// Price of coding a match of `length` bytes at `distance` bytes back,
-    /// starting at `position`.
-    fn price_match(&self, position: usize, length: u32, distance: u32) -> u32;
+    /// starting at `position` and coming from `state`.
+    fn price_match(&self, position: usize, length: u32, distance: u32, state: CoderState) -> u32;
 }
 
 /// One step of the parsed stream.
@@ -86,6 +86,7 @@ where
 struct Frontier {
     costs: Vec<u32>,
     back: Vec<Option<Token>>,
+    states: Vec<CoderState>,
     last: usize,
 }
 
@@ -94,41 +95,48 @@ impl Frontier {
         Self {
             costs: vec![0; capacity],
             back: vec![None; capacity],
+            states: vec![CoderState::new(); capacity],
             last: 0,
         }
     }
 
-    fn reset(&mut self, limit: usize) {
+    fn reset(&mut self, limit: usize, start: CoderState) {
         self.costs[..=limit].fill(INFINITY);
         self.back[..=limit].fill(None);
         self.costs[0] = 0;
+        self.states[0] = start;
         self.last = 0;
     }
 
-    fn relax(&mut self, next: usize, cost: u32, token: Token) {
+    fn relax(&mut self, next: usize, cost: u32, token: Token, state: CoderState) {
         if cost < self.costs[next] {
             self.costs[next] = cost;
             self.back[next] = Some(token);
+            self.states[next] = state;
         }
         self.last = self.last.max(next);
     }
 
-    fn backtrack(&self) -> Token {
+    fn backtrack(&self, tokens: &mut Vec<Token>) {
+        tokens.clear();
         let mut offset = self.last;
-        loop {
+        while offset > 0 {
             let token = self.back[offset].expect("every explored offset has a token");
-            if offset == token.len() {
-                return token;
-            }
+            tokens.push(token);
             offset -= token.len();
         }
+        tokens.reverse();
     }
 }
 
 /// Bounded lookahead optimal parser.
-pub(crate) struct OptimalParser<'a, P, F> {
+///
+/// One call to [`OptimalParser::parse_batch`] runs the dynamic program over a
+/// whole window and returns every token on the cheapest path through it. The
+/// caller encodes the batch with the real model, so the next batch starts with
+/// prices that reflect what was actually written.
+pub(crate) struct OptimalParser<'a, F> {
     data: &'a [u8],
-    prices: &'a P,
     lookahead: usize,
     cache: MatchCache<F>,
     frontier: Frontier,
@@ -136,9 +144,8 @@ pub(crate) struct OptimalParser<'a, P, F> {
     limit: usize,
 }
 
-impl<'a, P, F> OptimalParser<'a, P, F>
+impl<'a, F> OptimalParser<'a, F>
 where
-    P: PriceModel,
     F: FnMut(usize, &mut Vec<Match>),
 {
     /// Creates a parser over `data`.
@@ -147,14 +154,13 @@ where
     /// lengths, exactly like
     /// [`MatchFinder::find`](super::match_finder::MatchFinder::find). A larger
     /// `lookahead` finds cheaper parses and costs more time.
-    pub(crate) fn new(data: &'a [u8], prices: &'a P, provide: F, lookahead: usize) -> Self {
+    pub(crate) fn new(data: &'a [u8], provide: F, lookahead: usize) -> Self {
         assert!(lookahead > 0, "optimal parser lookahead must be positive");
         // One extra slot so the oldest position in the window is not
         // overwritten while the newest is fetched.
-        let capacity = lookahead + 1;
+        let capacity = lookahead.min(data.len()) + 1;
         Self {
             data,
-            prices,
             lookahead,
             cache: MatchCache::new(provide, capacity),
             frontier: Frontier::new(capacity),
@@ -163,56 +169,100 @@ where
         }
     }
 
-    /// Parses the whole input into `tokens`, replacing any previous contents.
-    pub(crate) fn parse(mut self, tokens: &mut Vec<Token>) {
-        tokens.clear();
-        while self.start < self.data.len() {
-            self.reset();
-            self.expand(0);
-            let mut cur = 1;
-            // `last` can grow while we expand, so this is not a fixed range.
-            while cur < self.frontier.last {
-                self.expand(cur);
-                cur += 1;
-            }
-            let token = self.frontier.backtrack();
-            tokens.push(token);
-            self.start += token.len();
-        }
+    /// True once every input byte has been parsed.
+    pub(crate) fn is_done(&self) -> bool {
+        self.start >= self.data.len()
     }
 
-    fn reset(&mut self) {
+    /// Parses the next window into `tokens`, replacing any previous contents.
+    ///
+    /// `state` is the coder state at the first byte of the window.
+    pub(crate) fn parse_batch<P>(&mut self, prices: &P, state: CoderState, tokens: &mut Vec<Token>)
+    where
+        P: PriceModel,
+    {
+        if self.is_done() {
+            tokens.clear();
+            return;
+        }
         self.limit = self.lookahead.min(self.data.len() - self.start);
-        self.frontier.reset(self.limit);
+        self.frontier.reset(self.limit, state);
+        for cur in 0..self.limit {
+            self.expand(cur, prices);
+        }
+        self.frontier.backtrack(tokens);
+        let covered: usize = tokens.iter().map(|token| token.len()).sum();
+        self.start += covered;
     }
 
     /// Relaxes the literal and the matches that start at `cur`.
-    fn expand(&mut self, cur: usize) {
+    fn expand<P>(&mut self, cur: usize, prices: &P)
+    where
+        P: PriceModel,
+    {
         let cost = self.frontier.costs[cur];
-        self.relax_literal(cur, cost);
-        self.relax_matches(cur, cost);
+        let state = self.frontier.states[cur];
+        self.relax_literal(cur, cost, state, prices);
+        self.relax_matches(cur, cost, state, prices);
     }
 
-    fn relax_literal(&mut self, cur: usize, cost: u32) {
+    fn relax_literal<P>(&mut self, cur: usize, cost: u32, state: CoderState, prices: &P)
+    where
+        P: PriceModel,
+    {
         let position = self.start + cur;
         let byte = self.data[position];
-        let price = self.prices.price_literal(position, byte);
-        self.frontier
-            .relax(cur + 1, cost.saturating_add(price), Token::Literal(byte));
+        let price = prices.price_literal(position, byte, state);
+        self.frontier.relax(
+            cur + 1,
+            cost.saturating_add(price),
+            Token::Literal(byte),
+            state.after_literal(),
+        );
     }
 
-    fn relax_matches(&mut self, cur: usize, cost: u32) {
+    fn relax_matches<P>(&mut self, cur: usize, cost: u32, state: CoderState, prices: &P)
+    where
+        P: PriceModel,
+    {
         let Self {
+            data,
             cache,
             frontier,
-            prices,
             start,
             limit,
             ..
         } = self;
         let position = *start + cur;
         let remaining = *limit - cur;
-        let matches = cache.get(position);
+        let step = MatchStep {
+            prices,
+            position,
+            cur,
+            cost,
+            state,
+            limit: remaining,
+        };
+        step.relax_found(frontier, cache.get(position), remaining);
+        step.relax_reps(data, frontier);
+    }
+}
+
+/// One position in the parse, with everything needed to price a match there.
+struct MatchStep<'a, P> {
+    prices: &'a P,
+    position: usize,
+    cur: usize,
+    cost: u32,
+    state: CoderState,
+    limit: usize,
+}
+
+impl<P> MatchStep<'_, P>
+where
+    P: PriceModel,
+{
+    fn relax_found(&self, frontier: &mut Frontier, matches: &[Match], remaining: usize) {
         let mut covered = MIN_MATCH_LEN - 1;
         for matched in matches {
             let length = matched.length.min(remaining as u32);
@@ -223,23 +273,68 @@ where
             // If a closer match is no more expensive, it already covers the
             // shorter lengths at least as cheaply; only the new lengths need
             // this distance.
-            for next_length in covered + 1..=length {
-                let price = prices.price_match(position, next_length, matched.distance);
-                let token = Token::Match {
-                    length: next_length,
-                    distance: matched.distance,
-                };
-                frontier.relax(
-                    cur + next_length as usize,
-                    cost.saturating_add(price),
-                    token,
-                );
-            }
+            self.relax_lengths(frontier, covered + 1..=length, matched.distance);
             covered = length;
             if length == remaining as u32 {
                 break;
             }
         }
+    }
+
+    fn relax_reps(&self, data: &[u8], frontier: &mut Frontier) {
+        for rep in 0..self.state.reps.len() {
+            self.relax_rep(data, frontier, rep);
+        }
+    }
+
+    fn relax_lengths(
+        &self,
+        frontier: &mut Frontier,
+        lengths: std::ops::RangeInclusive<u32>,
+        distance: u32,
+    ) {
+        let next_state = state_after_match(self.state, distance);
+        for length in lengths {
+            let price = self
+                .prices
+                .price_match(self.position, length, distance, self.state);
+            let token = Token::Match { length, distance };
+            frontier.relax(
+                self.cur + length as usize,
+                self.cost.saturating_add(price),
+                token,
+                next_state,
+            );
+        }
+    }
+
+    /// Relaxes a match at one of the recent distances, if the bytes agree.
+    ///
+    /// The match finder can miss these: it only reports chains for its own
+    /// hash buckets, while a rep is worth using purely because its distance is
+    /// already known to the decoder.
+    fn relax_rep(&self, data: &[u8], frontier: &mut Frontier, rep: usize) {
+        let distance = self.state.reps[rep];
+        if distance == 0 || distance as usize > self.position {
+            return;
+        }
+        let limit = self.limit.min(MAX_MATCH_LEN as usize);
+        let length = match_length(
+            data,
+            self.position - distance as usize,
+            self.position,
+            limit,
+        );
+        if length >= MIN_MATCH_LEN {
+            self.relax_lengths(frontier, MIN_MATCH_LEN..=length, distance);
+        }
+    }
+}
+
+fn state_after_match(state: CoderState, distance: u32) -> CoderState {
+    match state.find_rep(distance) {
+        Some(rep) => state.after_rep(rep),
+        None => state.after_match(distance),
     }
 }
 
