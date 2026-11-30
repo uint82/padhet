@@ -16,6 +16,9 @@ getrandom = "0.4.3"
 padhet-core = { path = "../padhet-core" }
 unicode-normalization = "0.1.26"
 
+[target.'cfg(windows)'.dependencies]
+winapi-util = "0.1.11"
+
 [dev-dependencies]
 assert_cmd = "2.2"
 predicates = "3.1"
