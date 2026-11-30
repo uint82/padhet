@@ -1,7 +1,7 @@
 # CLI specification
 
 Status: draft
-Last updated: 2026-11-28
+Last updated: 2026-11-30
 
 Binary name: `pdh`.
 
@@ -107,12 +107,22 @@ with milliseconds. Unknown owners and non-link entries are `null`.
 
 `--long` is planned and will add uid, gid, CRC, and method.
 
-## 8. test
+## 8. info
+
+Prints the archive header fields, entry count, and total logical size. The
+archive id is a canonical lowercase UUID. Timestamps are UTC RFC 3339 with
+milliseconds. Codec, filter, and index codec ids print stable names, with
+`unknown` for ids this build does not recognize.
+
+Info reads the header and index only. Data blocks are not verified; use
+`pdh test` for that.
+
+## 9. test
 
 Reads every block, verifies AEAD tags and CRC32C, and reports the first
 failure with block and entry context. Exit code 3 on integrity failure.
 
-## 9. Exit codes
+## 10. Exit codes
 
 | Code | Meaning |
 | --- | --- |
@@ -125,7 +135,7 @@ failure with block and entry context. Exit code 3 on integrity failure.
 | 6 | unsupported format or feature |
 | 7 | safety limit exceeded |
 
-## 10. Password handling
+## 11. Password handling
 
 - Prompt on the controlling terminal, with no echo.
 - Never accept a password as a command line argument, since it leaks through
@@ -135,14 +145,14 @@ failure with block and entry context. Exit code 3 on integrity failure.
 - Wrong password and tampered header both report code 4, with distinct
   messages.
 
-## 11. Output
+## 12. Output
 
 Human output is stable enough to read but not to parse. `--json` is the
 contract for automation: one JSON object per line, documented fields, and a
 `schema` version. Progress is written to stderr only, never mixed with
 stdout data.
 
-## 12. Compatibility
+## 13. Compatibility
 
 - Command names and flags are stable within a major version.
 - Deprecated flags warn for one minor release before removal.
@@ -151,7 +161,7 @@ stdout data.
 - `pdh --version` prints both the crate version and the supported format
   version.
 
-## 13. Open questions
+## 14. Open questions
 
 - Should `create` default to the current directory or require an explicit
   path list?

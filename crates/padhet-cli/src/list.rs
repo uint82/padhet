@@ -6,17 +6,14 @@
 use std::fs::File;
 use std::io::{self, BufWriter, Write};
 
-use padhet_core::format::{Entry, EntryType, RandomAccessReader, ReadError};
+use padhet_core::format::{Entry, EntryType, RandomAccessReader};
 
 use crate::cli::ListArgs;
 use crate::error::CliError;
+use crate::timestamp::format_mtime;
 
 const SCHEMA_VERSION: u32 = 1;
 const SIZE_WIDTH: usize = 12;
-const MILLIS_PER_SECOND: i64 = 1_000;
-const SECONDS_PER_MINUTE: i64 = 60;
-const SECONDS_PER_HOUR: i64 = 3_600;
-const SECONDS_PER_DAY: i64 = 86_400;
 
 #[cfg(test)]
 mod tests;
@@ -24,7 +21,7 @@ mod tests;
 /// Writes the archive index to stdout.
 pub fn run(args: ListArgs) -> Result<(), CliError> {
     let file = File::open(&args.archive)?;
-    let reader = RandomAccessReader::new(file).map_err(read_error)?;
+    let reader = RandomAccessReader::new(file)?;
     let stdout = io::stdout();
     let mut out = BufWriter::new(stdout.lock());
     let render: fn(&Entry) -> String = if args.json { format_json } else { format_human };
@@ -132,34 +129,6 @@ fn human_text(value: &str) -> String {
     escaped
 }
 
-fn format_mtime(mtime_ms: i64) -> String {
-    let seconds = mtime_ms.div_euclid(MILLIS_PER_SECOND);
-    let millis = mtime_ms.rem_euclid(MILLIS_PER_SECOND);
-    let days = seconds.div_euclid(SECONDS_PER_DAY);
-    let second_of_day = seconds.rem_euclid(SECONDS_PER_DAY);
-    let (year, month, day) = civil_from_days(days);
-    let hour = second_of_day / SECONDS_PER_HOUR;
-    let minute = second_of_day % SECONDS_PER_HOUR / SECONDS_PER_MINUTE;
-    let second = second_of_day % SECONDS_PER_MINUTE;
-    format!("{year:04}-{month:02}-{day:02}T{hour:02}:{minute:02}:{second:02}.{millis:03}Z")
-}
-
-// Howard Hinnant's civil_from_days, shifted to the Unix epoch.
-fn civil_from_days(days: i64) -> (i64, u32, u32) {
-    let z = days + 719_468;
-    let era = if z >= 0 { z } else { z - 146_096 } / 146_097;
-    let day_of_era = z - era * 146_097;
-    let year_of_era =
-        (day_of_era - day_of_era / 1_460 + day_of_era / 36_524 - day_of_era / 146_096) / 365;
-    let year = year_of_era + era * 400;
-    let day_of_year = day_of_era - (365 * year_of_era + year_of_era / 4 - year_of_era / 100);
-    let month_prime = (5 * day_of_year + 2) / 153;
-    let day = day_of_year - (153 * month_prime + 2) / 5 + 1;
-    let month = month_prime + if month_prime < 10 { 3 } else { -9 };
-    let year = year + if month <= 2 { 1 } else { 0 };
-    (year, month as u32, day as u32)
-}
-
 fn json_string(value: &str) -> String {
     let mut escaped = String::with_capacity(value.len() + 2);
     escaped.push('"');
@@ -194,21 +163,5 @@ fn type_name(entry_type: EntryType) -> &'static str {
         EntryType::Socket => "socket",
         EntryType::BlockDevice => "block_device",
         EntryType::CharDevice => "char_device",
-    }
-}
-
-fn read_error(error: ReadError) -> CliError {
-    let message = error.to_string();
-    match error {
-        ReadError::Io(error) => CliError::Io(error),
-        ReadError::CrcMismatch(..) | ReadError::Decode(_) => CliError::Integrity(message),
-        ReadError::UnsupportedVersion { .. } | ReadError::Unsupported(_) => {
-            CliError::Unsupported(message)
-        }
-        ReadError::LimitExceeded(_) => CliError::SafetyLimit(message),
-        ReadError::BadMagic | ReadError::Invalid(..) | ReadError::TooLarge(_) => {
-            CliError::General(message)
-        }
-        _ => CliError::General(message),
     }
 }

@@ -7,6 +7,8 @@ use std::error::Error;
 use std::fmt;
 use std::io;
 
+use padhet_core::format::ReadError;
+
 /// Process exit codes defined by the CLI specification.
 // Success and Usage come from outside this type: main returns the first and
 // clap returns the second.
@@ -87,6 +89,24 @@ impl From<io::Error> for CliError {
     }
 }
 
+impl From<ReadError> for CliError {
+    fn from(error: ReadError) -> Self {
+        let message = error.to_string();
+        match error {
+            ReadError::Io(error) => Self::Io(error),
+            ReadError::CrcMismatch(..) | ReadError::Decode(_) => Self::Integrity(message),
+            ReadError::UnsupportedVersion { .. } | ReadError::Unsupported(_) => {
+                Self::Unsupported(message)
+            }
+            ReadError::LimitExceeded(_) => Self::SafetyLimit(message),
+            ReadError::BadMagic | ReadError::Invalid(..) | ReadError::TooLarge(_) => {
+                Self::General(message)
+            }
+            _ => Self::General(message),
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -116,6 +136,24 @@ mod tests {
 
         for (error, expected) in cases {
             assert_eq!(error.exit_code(), expected);
+        }
+    }
+
+    #[test]
+    fn read_errors_map_to_their_exit_codes() {
+        let cases = [
+            (ReadError::BadMagic, ExitCode::General),
+            (
+                ReadError::UnsupportedVersion { major: 1, minor: 0 },
+                ExitCode::Unsupported,
+            ),
+            (ReadError::CrcMismatch("index", 1, 2), ExitCode::Integrity),
+            (ReadError::TooLarge("index"), ExitCode::General),
+            (ReadError::LimitExceeded("index"), ExitCode::SafetyLimit),
+        ];
+
+        for (error, expected) in cases {
+            assert_eq!(CliError::from(error).exit_code(), expected);
         }
     }
 

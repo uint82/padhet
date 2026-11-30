@@ -126,7 +126,7 @@ pull request.
   in the destination directory, sync it, and rename.
 - [x] Add `pdh list`: readable human output and `--json` with stable field
   names.
-- [ ] Add `pdh info`: header fields, entry count, and total size.
+- [x] Add `pdh info`: header fields, entry count, and total size.
 - [ ] Add `pdh test`: read every entry, verify CRCs, and exit 3 on integrity
   failure.
 - [ ] Add extraction planning: resolve the extraction root, validate every
