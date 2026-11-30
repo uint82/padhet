@@ -61,6 +61,7 @@ pdh test backup.pdh
 | --- | --- |
 | `-o`, `--output <path>` | output archive, alternative to positional |
 | `--mode store\|fast\|balanced\|max` | codec mode, default balanced |
+| `--block-size <size>` | uncompressed block target, default `8MiB`, max `64MiB` |
 | `--force` | replace an existing archive |
 | `-l`, `--level <1-9>` | mode specific tuning |
 | `--solid` / `--no-solid` | group small files into shared blocks |
@@ -72,6 +73,10 @@ pdh test backup.pdh
 | `--store-paths` | store absolute paths instead of relative |
 | `--encrypt` | prompt for a password and encrypt |
 | `--max-ratio <n>` | expansion guard for extraction metadata |
+
+`--block-size` accepts bytes or binary suffixes such as `512KiB` and `4MiB`.
+It sets the format's uncompressed block target. `--solid-size` is a separate
+setting for grouping entries and does not change the block size.
 
 Defaults: balanced mode, solid enabled, filters auto, symlinks stored as
 links, paths relative to the current directory or the common parent.
