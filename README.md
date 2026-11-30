@@ -192,12 +192,33 @@ out of this phase.
 
 ### Phase 3: performance
 
+Measure the gap before deciding how to close it, and settle ratio before
+speed. Each code change is one pull request.
+
 - [x] Balanced mode within 2% of zstd -19 per block (default 8 MiB)
-- [ ] Balanced mode within 2% of zstd -19 across whole files
-- [ ] Max mode with context mixing
-- [ ] SIMD match finder
-- [ ] Benchmarks vs ZIP, RAR5, 7z, zstd
-- [ ] Incompressible data guard
+- [x] Incompressible data guard: store a block when compression does not
+  shrink it.
+- [ ] Benchmark harness: add `pdh` create and extract end to end; report
+  block size and history semantics; add per-corpus aggregate ratio,
+  per-file geometric mean, and worst file; record command line, versions,
+  and hardware.
+- [ ] `pdh create --block-size`: expose the existing header field (default
+  8 MiB, max 64 MiB). Do not reuse `--solid-size`; it is a different setting.
+- [ ] Whole-file gap report at 8, 32, and 64 MiB on Silesia and enwik8.
+  Record payload ratio, worst file, encode and decode speed, peak memory,
+  and the number of block boundaries exercised.
+- [ ] Decide the history strategy in `docs/design/codec.md` and `format.md`:
+  larger default block, bounded cross-block carry, or both. No behavior
+  change before this lands.
+- [ ] Balanced mode within 2% of zstd -19 across whole files, at 50 MB/s or
+  more decode. Define it as payload bytes per file, aggregated per corpus.
+- [ ] Add ZIP and RAR5 to the benchmark tools and capture the pre-max
+  baseline.
+- [ ] Max mode with context mixing, 10-20% better than RAR5 on text, source,
+  and logs, at 5 MB/s or more decode.
+- [ ] SIMD match finder, with no ratio regression.
+- [ ] Final benchmarks vs ZIP, RAR5, 7z, zstd, including peak memory, exact
+  commands, hardware, and tool versions.
 
 ### Phase 4: features
 
