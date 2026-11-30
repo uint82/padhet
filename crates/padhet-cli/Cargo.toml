@@ -11,3 +11,9 @@ name = "pdh"
 path = "src/main.rs"
 
 [dependencies]
+clap = { version = "4.6", features = ["derive"] }
+padhet-core = { path = "../padhet-core" }
+
+[dev-dependencies]
+assert_cmd = "2.2"
+predicates = "3.1"

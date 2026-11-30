@@ -1,0 +1,128 @@
+//! Command failures after parsing.
+//!
+//! Clap reports usage errors itself, so this type covers the errors that
+//! happen while a command runs. The codes come from `docs/design/cli.md`.
+
+use std::error::Error;
+use std::fmt;
+use std::io;
+
+/// Process exit codes defined by the CLI specification.
+// Success and Usage come from outside this type: main returns the first and
+// clap returns the second.
+#[allow(dead_code)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[repr(u8)]
+pub enum ExitCode {
+    Success = 0,
+    General = 1,
+    Usage = 2,
+    Integrity = 3,
+    Password = 4,
+    Io = 5,
+    Unsupported = 6,
+    SafetyLimit = 7,
+}
+
+impl ExitCode {
+    /// Returns the code as a byte for [`std::process::ExitCode`].
+    pub const fn as_u8(self) -> u8 {
+        self as u8
+    }
+}
+
+/// An error that maps to one of the documented exit codes.
+// Commands construct these variants as they land, so not every code has a
+// producer yet.
+#[allow(dead_code)]
+#[derive(Debug)]
+pub enum CliError {
+    General(String),
+    Integrity(String),
+    Password(String),
+    Io(io::Error),
+    Unsupported(String),
+    SafetyLimit(String),
+}
+
+impl CliError {
+    /// Returns the exit code for this error.
+    pub const fn exit_code(&self) -> ExitCode {
+        match self {
+            Self::General(_) => ExitCode::General,
+            Self::Integrity(_) => ExitCode::Integrity,
+            Self::Password(_) => ExitCode::Password,
+            Self::Io(_) => ExitCode::Io,
+            Self::Unsupported(_) => ExitCode::Unsupported,
+            Self::SafetyLimit(_) => ExitCode::SafetyLimit,
+        }
+    }
+}
+
+impl fmt::Display for CliError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::General(message) => f.write_str(message),
+            Self::Integrity(message) => write!(f, "integrity failure: {message}"),
+            Self::Password(message) => write!(f, "password error: {message}"),
+            Self::Io(error) => write!(f, "i/o error: {error}"),
+            Self::Unsupported(message) => f.write_str(message),
+            Self::SafetyLimit(message) => write!(f, "safety limit exceeded: {message}"),
+        }
+    }
+}
+
+impl Error for CliError {
+    fn source(&self) -> Option<&(dyn Error + 'static)> {
+        match self {
+            Self::Io(error) => Some(error),
+            _ => None,
+        }
+    }
+}
+
+impl From<io::Error> for CliError {
+    fn from(error: io::Error) -> Self {
+        Self::Io(error)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn exit_code_values_match_the_cli_specification() {
+        assert_eq!(ExitCode::Success.as_u8(), 0);
+        assert_eq!(ExitCode::General.as_u8(), 1);
+        assert_eq!(ExitCode::Usage.as_u8(), 2);
+        assert_eq!(ExitCode::Integrity.as_u8(), 3);
+        assert_eq!(ExitCode::Password.as_u8(), 4);
+        assert_eq!(ExitCode::Io.as_u8(), 5);
+        assert_eq!(ExitCode::Unsupported.as_u8(), 6);
+        assert_eq!(ExitCode::SafetyLimit.as_u8(), 7);
+    }
+
+    #[test]
+    fn each_error_kind_maps_to_its_exit_code() {
+        let cases = [
+            (CliError::General("x".into()), ExitCode::General),
+            (CliError::Integrity("x".into()), ExitCode::Integrity),
+            (CliError::Password("x".into()), ExitCode::Password),
+            (CliError::from(io::Error::other("x")), ExitCode::Io),
+            (CliError::Unsupported("x".into()), ExitCode::Unsupported),
+            (CliError::SafetyLimit("x".into()), ExitCode::SafetyLimit),
+        ];
+
+        for (error, expected) in cases {
+            assert_eq!(error.exit_code(), expected);
+        }
+    }
+
+    #[test]
+    fn io_errors_keep_their_source() {
+        let error = CliError::from(io::Error::other("disk on fire"));
+
+        assert!(error.source().is_some());
+    }
+}

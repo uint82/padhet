@@ -1,2 +1,46 @@
-// TODO: implement the pdh command line interface.
-fn main() {}
+//! Command line entry point.
+//!
+//! stdout carries data and stderr carries diagnostics. Clap owns help,
+//! version, and usage errors so those rules hold before a command runs.
+
+mod cli;
+mod error;
+
+use std::process::ExitCode;
+
+use clap::Parser;
+
+use crate::cli::{Cli, Command};
+use crate::error::CliError;
+
+fn main() -> ExitCode {
+    let cli = match Cli::try_parse() {
+        Ok(cli) => cli,
+        Err(error) => error.exit(),
+    };
+    match run(cli) {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(error) => report(error),
+    }
+}
+
+fn run(cli: Cli) -> Result<(), CliError> {
+    match cli.command {
+        Command::Create(_) => not_implemented("create"),
+        Command::Extract(_) => not_implemented("extract"),
+        Command::List(_) => not_implemented("list"),
+        Command::Test(_) => not_implemented("test"),
+        Command::Info(_) => not_implemented("info"),
+    }
+}
+
+fn not_implemented(command: &str) -> Result<(), CliError> {
+    Err(CliError::Unsupported(format!(
+        "{command} is not implemented yet"
+    )))
+}
+
+fn report(error: CliError) -> ExitCode {
+    eprintln!("pdh: {error}");
+    ExitCode::from(error.exit_code().as_u8())
+}
