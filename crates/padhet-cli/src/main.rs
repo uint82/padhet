@@ -8,6 +8,7 @@ mod create;
 mod error;
 mod info;
 mod list;
+mod test;
 mod timestamp;
 
 use std::process::ExitCode;
@@ -33,7 +34,7 @@ fn run(cli: Cli) -> Result<(), CliError> {
         Command::Create(args) => create::run(args),
         Command::Extract(_) => not_implemented("extract"),
         Command::List(args) => list::run(args),
-        Command::Test(_) => not_implemented("test"),
+        Command::Test(args) => test::run(args),
         Command::Info(args) => info::run(args),
     }
 }
