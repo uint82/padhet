@@ -11,6 +11,7 @@ use crate::tool::{self, Tool};
 
 mod error;
 mod run;
+mod summary;
 
 pub use error::BenchError;
 use run::Run;
@@ -64,7 +65,8 @@ pub fn run(root: &Path, manifest: &Manifest, options: &Options) -> Result<Report
         .into_iter()
         .map(|(tool, version)| ToolReport::from_tool(&tool, version))
         .collect();
-    Ok(Report::new(settings, tools, results))
+    let summaries = summary::summarize(&results);
+    Ok(Report::new(settings, tools, results).with_summaries(summaries))
 }
 
 struct Benchmark<'a> {

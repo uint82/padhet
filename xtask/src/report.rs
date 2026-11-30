@@ -10,6 +10,9 @@ use thiserror::Error;
 use crate::format::format_bytes;
 use crate::tool::{History, Tool};
 
+mod summary;
+pub use summary::SummaryRow;
+
 const SCHEMA_VERSION: u32 = 1;
 
 #[derive(Debug, Clone, Copy, Serialize)]
@@ -50,6 +53,7 @@ pub struct Report {
     pub settings: Settings,
     pub tools: Vec<ToolReport>,
     pub results: Vec<ResultRow>,
+    pub summaries: Vec<SummaryRow>,
 }
 
 impl ToolReport {
@@ -75,7 +79,13 @@ impl Report {
             settings,
             tools,
             results,
+            summaries: Vec::new(),
         }
+    }
+
+    pub fn with_summaries(mut self, summaries: Vec<SummaryRow>) -> Self {
+        self.summaries = summaries;
+        self
     }
 
     pub fn write_json(&self, path: &Path) -> Result<(), ReportError> {
@@ -154,6 +164,7 @@ impl fmt::Display for Report {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         self.write_header(f)?;
         self.write_results(f)?;
+        summary::write(&self.summaries, f)?;
         self.write_tools(f)
     }
 }
@@ -205,6 +216,17 @@ mod tests {
                 decompress_mbps: 800.0,
             }],
         )
+        .with_summaries(vec![SummaryRow {
+            corpus: "calgary".to_owned(),
+            tool: "pdh".to_owned(),
+            files: 1,
+            input_bytes: 768_771,
+            compressed_bytes: 312_000,
+            aggregate_ratio: 2.46,
+            geometric_mean: 2.46,
+            worst_file: "BOOK1".to_owned(),
+            worst_ratio: 2.46,
+        }])
     }
 
     #[test]
@@ -233,6 +255,25 @@ mod tests {
         let json = serde_json::to_value(sample()).expect("json");
         assert_eq!(json["tools"][0]["history"], "resets_per_block");
         assert_eq!(json["tools"][0]["block_size"], 8 * 1024 * 1024);
+    }
+
+    #[test]
+    fn markdown_has_the_corpus_summary() {
+        let markdown = sample().to_string();
+        assert!(markdown.contains("## Corpus summary"));
+        assert!(markdown.contains("| calgary | pdh | 1 |"));
+    }
+
+    #[test]
+    fn markdown_without_summaries_has_no_summary_heading() {
+        let report = Report::new(Settings { runs: 1, warmup: 0 }, Vec::new(), Vec::new());
+        assert!(!report.to_string().contains("## Corpus summary"));
+    }
+
+    #[test]
+    fn json_has_the_corpus_summary() {
+        let json = serde_json::to_value(sample()).expect("json");
+        assert_eq!(json["summaries"][0]["worst_file"], "BOOK1");
     }
 
     #[test]
