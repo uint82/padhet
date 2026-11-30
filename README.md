@@ -198,7 +198,7 @@ speed. Each code change is one pull request.
 - [x] Balanced mode within 2% of zstd -19 per block (default 8 MiB)
 - [x] Incompressible data guard: store a block when compression does not
   shrink it.
-- [ ] Benchmark harness: add `pdh` create and extract end to end; report
+- [x] Benchmark harness: add `pdh` create and extract end to end; report
   block size and history semantics; add per-corpus aggregate ratio,
   per-file geometric mean, and worst file; record command line, versions,
   and hardware.
