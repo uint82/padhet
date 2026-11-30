@@ -79,10 +79,14 @@ fn open_directory(path: &Path) -> Result<File, ExtractError> {
 fn open_directory(path: &Path) -> Result<File, ExtractError> {
     use std::os::windows::fs::OpenOptionsExt;
 
+    const FILE_READ_ATTRIBUTES: u32 = 0x0080;
+    const FILE_WRITE_ATTRIBUTES: u32 = 0x0100;
     const FILE_FLAG_BACKUP_SEMANTICS: u32 = 0x0200_0000;
 
+    // SetFileTime needs write attributes; read access alone returns access denied.
     fs::OpenOptions::new()
         .read(true)
+        .access_mode(FILE_READ_ATTRIBUTES | FILE_WRITE_ATTRIBUTES)
         .custom_flags(FILE_FLAG_BACKUP_SEMANTICS)
         .open(path)
         .map_err(|source| io_error(path, source))
