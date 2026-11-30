@@ -6,7 +6,7 @@
 use std::path::PathBuf;
 use std::sync::LazyLock;
 
-use clap::{Args, Parser, Subcommand};
+use clap::{Args, Parser, Subcommand, ValueEnum};
 use padhet_core::format::{FORMAT_MAJOR, FORMAT_MINOR};
 
 /// Archive tool for the .pdh format.
@@ -42,6 +42,20 @@ pub struct CreateArgs {
     /// Paths to store.
     #[arg(required = true)]
     pub paths: Vec<PathBuf>,
+    /// Compression mode.
+    #[arg(long, value_enum, default_value_t = Mode::Balanced)]
+    pub mode: Mode,
+    /// Replace an existing archive.
+    #[arg(long)]
+    pub force: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
+pub enum Mode {
+    Store,
+    Fast,
+    Balanced,
+    Max,
 }
 
 #[derive(Debug, Args)]
