@@ -124,7 +124,7 @@ pull request.
   defer solid and filters until the writer supports them, refuse to replace an
   existing archive without an explicit flag, and publish with a temporary file
   in the destination directory, sync it, and rename.
-- [ ] Add `pdh list`: readable human output and `--json` with stable field
+- [x] Add `pdh list`: readable human output and `--json` with stable field
   names.
 - [ ] Add `pdh info`: header fields, entry count, and total size.
 - [ ] Add `pdh test`: read every entry, verify CRCs, and exit 3 on integrity
