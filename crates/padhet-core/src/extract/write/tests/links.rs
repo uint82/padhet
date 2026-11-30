@@ -4,7 +4,8 @@ use std::fs;
 use std::path::Path;
 
 #[cfg(unix)]
-use crate::extract::{ExtractError, ExtractWriteOptions, Overwrite, Preserve};
+use crate::extract::ExtractError;
+use crate::extract::{ExtractWriteOptions, Overwrite, Preserve};
 use crate::format::Metadata;
 
 use super::{TempDir, archive, extract, extract_with};

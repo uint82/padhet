@@ -4,6 +4,7 @@ use super::{TempDir, archive, assert_no_temp_files, build_plan, extract_with};
 #[cfg(unix)]
 use super::{mode, mtime_ms};
 use crate::extract::{ExtractError, ExtractWriteOptions, Overwrite, Preserve};
+#[cfg(unix)]
 use crate::format::Metadata;
 
 fn options(overwrite: Overwrite, preserve: Preserve) -> ExtractWriteOptions {
