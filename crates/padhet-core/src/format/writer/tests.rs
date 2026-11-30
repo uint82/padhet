@@ -6,6 +6,7 @@ use crate::format::{DEFAULT_BLOCK_SIZE, FOOTER_LEN, INDEX_HEADER_LEN};
 
 mod links;
 mod metadata;
+mod streaming;
 
 const ARCHIVE_ID: [u8; 16] = [0x42; 16];
 
