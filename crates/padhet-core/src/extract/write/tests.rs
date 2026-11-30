@@ -6,13 +6,14 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::UNIX_EPOCH;
 
 use crate::Codec;
-use crate::extract::{ExtractError, ExtractOptions, ExtractPlan};
+use crate::extract::{ExtractError, ExtractOptions, ExtractPlan, ExtractWriteOptions};
 use crate::format::{Metadata, RandomAccessReader, WriteOptions, Writer};
 use crate::safety::Platform;
 
 use super::temp::TEMP_PREFIX;
 
 mod links;
+mod options;
 
 const ARCHIVE_ID: [u8; 16] = [0x44; 16];
 const BLOCK_SIZE: u32 = 1024;
@@ -29,7 +30,10 @@ impl TempDir {
             let path = std::env::temp_dir()
                 .join(format!("padhet-extract-{}-{counter}", std::process::id()));
             match fs::create_dir(&path) {
-                Ok(()) => return Self { path },
+                Ok(()) => {
+                    let path = fs::canonicalize(&path).expect("canonical temp dir");
+                    return Self { path };
+                }
                 Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {}
                 Err(error) => panic!("create temp dir: {error}"),
             }
@@ -75,6 +79,16 @@ fn extract(bytes: &[u8], root: &Path) -> Result<(), ExtractError> {
     let mut reader = RandomAccessReader::new(Cursor::new(bytes)).expect("reader");
     let plan = build_plan(bytes, root);
     plan.extract(&mut reader)
+}
+
+fn extract_with(
+    bytes: &[u8],
+    root: &Path,
+    options: ExtractWriteOptions,
+) -> Result<Vec<PathBuf>, ExtractError> {
+    let mut reader = RandomAccessReader::new(Cursor::new(bytes)).expect("reader");
+    let plan = build_plan(bytes, root);
+    plan.extract_with(&mut reader, &options)
 }
 
 fn assert_no_temp_files(root: &Path) {

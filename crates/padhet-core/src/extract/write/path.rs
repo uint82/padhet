@@ -66,12 +66,16 @@ fn create_directory(path: &Path, state: &mut State) -> Result<bool, ExtractError
     }
 }
 
-pub(super) fn ensure_absent(path: &Path) -> Result<(), ExtractError> {
+pub(super) fn existing_destination(path: &Path) -> Result<Option<fs::Metadata>, ExtractError> {
     match fs::symlink_metadata(path) {
-        Ok(_) => Err(ExtractError::Exists(path.to_owned())),
-        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(()),
+        Ok(metadata) => Ok(Some(metadata)),
+        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(None),
         Err(source) => Err(io_error(path, source)),
     }
+}
+
+pub(super) fn is_replaceable(path: &Path) -> Result<bool, ExtractError> {
+    Ok(existing_destination(path)?.is_some_and(|metadata| !metadata.is_dir()))
 }
 
 pub(super) fn remove_path(path: &Path) -> io::Result<()> {

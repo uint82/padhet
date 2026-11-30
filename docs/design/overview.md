@@ -110,7 +110,7 @@ hidden bench command for development. See [cli.md](cli.md). Safety defaults:
 
 - never overwrite without an explicit flag
 - reject absolute paths, `..`, and symlink escapes
-- strip setuid and setgid unless explicitly preserved
+- strip setuid and setgid
 - bound decompression ratio and total output size
 
 ## 9. Security model

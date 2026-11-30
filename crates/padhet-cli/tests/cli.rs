@@ -90,22 +90,21 @@ fn create_without_paths_is_a_usage_error() {
 }
 
 #[test]
-fn extract_reports_that_it_is_not_implemented() {
+fn extract_reports_a_missing_archive() {
     pdh()
-        .args(["extract", "in.pdh"])
+        .args(["extract", "missing.pdh"])
         .assert()
-        .code(6)
-        .stdout(predicate::str::is_empty())
-        .stderr(predicate::str::contains("extract is not implemented yet"));
+        .code(5)
+        .stdout(predicate::str::is_empty());
 }
 
 #[test]
 fn extract_alias_is_accepted() {
     pdh()
-        .args(["x", "in.pdh"])
+        .args(["x", "--help"])
         .assert()
-        .code(6)
-        .stderr(predicate::str::contains("extract is not implemented yet"));
+        .success()
+        .stdout(predicate::str::contains("Usage:"));
 }
 
 #[test]
@@ -149,9 +148,9 @@ fn extract_in_a_temporary_directory_writes_no_files() {
     pdh_in(dir.path())
         .args(["extract", "archive.pdh"])
         .assert()
-        .code(6)
+        .code(5)
         .stdout(predicate::str::is_empty())
-        .stderr(predicate::str::contains("extract is not implemented yet"));
+        .stderr(predicate::str::is_empty().not());
 
     assert_eq!(fs::read_dir(dir.path()).expect("temp dir").count(), entries);
 }

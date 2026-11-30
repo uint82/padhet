@@ -64,6 +64,41 @@ pub struct ExtractArgs {
     pub archive: PathBuf,
     /// Entries to extract. Defaults to every entry.
     pub paths: Vec<PathBuf>,
+    /// Extraction root.
+    #[arg(short = 'C', long = "directory", default_value = ".")]
+    pub directory: PathBuf,
+    /// What to do when a destination already exists.
+    #[arg(long, value_enum, default_value_t = OverwriteArg::Never)]
+    pub overwrite: OverwriteArg,
+    /// Metadata to apply.
+    #[arg(long, value_enum, default_value_t = PreserveArg::default())]
+    pub preserve: PreserveArg,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
+pub enum OverwriteArg {
+    Never,
+    Always,
+    Ask,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
+pub enum PreserveArg {
+    All,
+    Mode,
+    None,
+}
+
+impl Default for PreserveArg {
+    #[cfg(unix)]
+    fn default() -> Self {
+        Self::All
+    }
+
+    #[cfg(not(unix))]
+    fn default() -> Self {
+        Self::Mode
+    }
 }
 
 #[derive(Debug, Args)]

@@ -64,6 +64,48 @@ impl ExtractOptions {
     }
 }
 
+/// Policy for destinations that already exist.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Overwrite {
+    /// Fail on the first existing destination.
+    Fail,
+    /// Leave existing destinations untouched and report them as skipped.
+    Skip,
+    /// Replace existing files and links. Directories are never removed.
+    Replace,
+}
+
+/// Metadata to apply to extracted entries.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Preserve {
+    /// Apply mode and modification time.
+    All,
+    /// Apply mode only.
+    Mode,
+    /// Apply neither mode nor modification time.
+    None,
+}
+
+/// Options for writing a validated extraction plan.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ExtractWriteOptions {
+    /// What to do when a destination already exists.
+    pub overwrite: Overwrite,
+    /// Which metadata to apply to new entries.
+    ///
+    /// Setuid and setgid bits are always stripped.
+    pub preserve: Preserve,
+}
+
+impl Default for ExtractWriteOptions {
+    fn default() -> Self {
+        Self {
+            overwrite: Overwrite::Fail,
+            preserve: Preserve::All,
+        }
+    }
+}
+
 /// A validated extraction plan.
 #[derive(Debug)]
 pub struct ExtractPlan {

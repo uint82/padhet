@@ -7,6 +7,7 @@ use std::error::Error;
 use std::fmt;
 use std::io;
 
+use padhet_core::extract::{ExtractError, PlanError};
 use padhet_core::format::ReadError;
 
 /// Process exit codes defined by the CLI specification.
@@ -117,6 +118,45 @@ impl From<ReadError> for CliError {
     }
 }
 
+impl From<PlanError> for CliError {
+    fn from(error: PlanError) -> Self {
+        match error {
+            PlanError::Root { source, .. } => Self::Io(source),
+            PlanError::Read(error) => Self::from(error),
+            PlanError::UnsupportedEntry { .. } => Self::Unsupported(error.to_string()),
+            PlanError::LimitExceeded(_) => Self::SafetyLimit(error.to_string()),
+            _ => Self::General(error.to_string()),
+        }
+    }
+}
+
+impl From<ExtractError> for CliError {
+    fn from(error: ExtractError) -> Self {
+        match error {
+            ExtractError::Read { path, source } => Self::Entry {
+                path,
+                cause: Box::new(Self::from(source)),
+            },
+            ExtractError::Io { path, source } => Self::Entry {
+                path: path.display().to_string(),
+                cause: Box::new(Self::Io(source)),
+            },
+            ExtractError::Cleanup {
+                path,
+                source,
+                original,
+            } => Self::Io(io::Error::new(
+                source.kind(),
+                format!(
+                    "cannot remove `{}` after extraction failed: {source} ({original})",
+                    path.display()
+                ),
+            )),
+            other => Self::General(other.to_string()),
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -165,6 +205,23 @@ mod tests {
         for (error, expected) in cases {
             assert_eq!(CliError::from(error).exit_code(), expected);
         }
+    }
+
+    #[test]
+    fn extraction_errors_map_to_their_exit_codes() {
+        let read = ExtractError::Read {
+            path: "a.txt".into(),
+            source: ReadError::CrcMismatch("block", 1, 2),
+        };
+        let io_error = ExtractError::Io {
+            path: "a.txt".into(),
+            source: io::Error::other("disk full"),
+        };
+        let exists = ExtractError::Exists("a.txt".into());
+
+        assert_eq!(CliError::from(read).exit_code(), ExitCode::Integrity);
+        assert_eq!(CliError::from(io_error).exit_code(), ExitCode::Io);
+        assert_eq!(CliError::from(exists).exit_code(), ExitCode::General);
     }
 
     #[test]

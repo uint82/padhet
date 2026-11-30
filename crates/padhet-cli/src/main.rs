@@ -6,6 +6,7 @@
 mod cli;
 mod create;
 mod error;
+mod extract;
 mod info;
 mod list;
 mod test;
@@ -32,17 +33,11 @@ fn main() -> ExitCode {
 fn run(cli: Cli) -> Result<(), CliError> {
     match cli.command {
         Command::Create(args) => create::run(args),
-        Command::Extract(_) => not_implemented("extract"),
+        Command::Extract(args) => extract::run(args),
         Command::List(args) => list::run(args),
         Command::Test(args) => test::run(args),
         Command::Info(args) => info::run(args),
     }
-}
-
-fn not_implemented(command: &str) -> Result<(), CliError> {
-    Err(CliError::Unsupported(format!(
-        "{command} is not implemented yet"
-    )))
 }
 
 fn report(error: CliError) -> ExitCode {

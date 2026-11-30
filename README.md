@@ -138,7 +138,7 @@ pull request.
   each file with a temporary file in the target directory plus rename, clean up
   on failure, and apply mode and mtime with setuid and setgid stripped by
   default.
-- [ ] Add `pdh extract`: `-C`, `--overwrite never|always|ask`, and `--preserve`.
+- [x] Add `pdh extract`: `-C`, `--overwrite never|always|ask`, and `--preserve`.
   Default to never overwriting.
 - [ ] Add edge case tests: empty archive, spaces and Unicode, absolute and
   Windows-reserved paths, traversal, symlink and hardlink escape, duplicate
