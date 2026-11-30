@@ -13,6 +13,7 @@ use crate::Codec;
 use crate::codec::block;
 
 mod link;
+mod stream;
 
 const FILE_MODE: u32 = 0o644;
 const DIRECTORY_MODE: u32 = 0o755;
@@ -88,17 +89,7 @@ impl<W: Write> Writer<W> {
         data: &[u8],
         metadata: Metadata,
     ) -> Result<(), WriteError> {
-        validate_path(path)?;
-        validate_metadata(metadata)?;
-        let extents = self.reserve_extents(data.len())?;
-        let entry_id = self.index.add(EntryRecord {
-            entry_type: ENTRY_TYPE_FILE,
-            metadata,
-            path,
-            size: data.len() as u64,
-            link_target: None,
-            extents: &extents,
-        })?;
+        let entry_id = self.begin_file(path, data.len() as u64, metadata)?;
         self.write_file_data(entry_id, data)
     }
 
@@ -169,6 +160,20 @@ impl<W: Write> Writer<W> {
         Ok(())
     }
 
+    fn begin_file(&mut self, path: &str, size: u64, metadata: Metadata) -> Result<u32, WriteError> {
+        validate_path(path)?;
+        validate_metadata(metadata)?;
+        let extents = self.reserve_extents(size)?;
+        self.index.add(EntryRecord {
+            entry_type: ENTRY_TYPE_FILE,
+            metadata,
+            path,
+            size,
+            link_target: None,
+            extents: &extents,
+        })
+    }
+
     fn write_file_data(&mut self, entry_id: u32, data: &[u8]) -> Result<(), WriteError> {
         let block_size = self.options.block_size as usize;
         let block_count = data.len().div_ceil(block_size);
@@ -197,8 +202,8 @@ impl<W: Write> Writer<W> {
         }
     }
 
-    fn reserve_extents(&mut self, data_len: usize) -> Result<Vec<Extent>, WriteError> {
-        let block_size = self.options.block_size as usize;
+    fn reserve_extents(&mut self, data_len: u64) -> Result<Vec<Extent>, WriteError> {
+        let block_size = u64::from(self.options.block_size);
         let count = data_len.div_ceil(block_size);
         let count = u32::try_from(count).map_err(|_| WriteError::TooLarge("extent count"))?;
         let end = self
@@ -207,7 +212,7 @@ impl<W: Write> Writer<W> {
             .ok_or(WriteError::TooLarge("block count"))?;
         let mut extents = Vec::with_capacity(count as usize);
         for index in 0..count {
-            let remaining = data_len - index as usize * block_size;
+            let remaining = data_len - u64::from(index) * block_size;
             extents.push(Extent {
                 block_id: self.block_count + index,
                 offset: 0,
