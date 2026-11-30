@@ -10,14 +10,14 @@ mod store;
 
 use crate::codec::Codec;
 use crate::codec::CodecError;
-use crate::codec::match_finder::MatchFinder;
+use crate::codec::match_finder::BinaryTreeFinder;
 use crate::codec::optimal_parser::{OptimalParser, Token};
 use crate::codec::range::{Decoder, Encoder};
 use crate::codec::token_coder::{TokenModel, TokenPrices};
 
 const WINDOW_SIZE: usize = 64 * 1024 * 1024;
-const MATCH_FINDER_DEPTH: usize = 32;
-const LOOKAHEAD: usize = 64;
+const MATCH_FINDER_DEPTH: usize = 128;
+const LOOKAHEAD: usize = 8192;
 const INITIAL_CAPACITY_LIMIT: usize = 1 << 20;
 
 pub fn encode(data: &[u8], codec: Codec) -> Vec<u8> {
@@ -36,7 +36,8 @@ pub fn decode(encoded: &[u8], raw_len: usize, codec: Codec) -> Result<Vec<u8>, C
 }
 
 fn encode_balanced(data: &[u8]) -> Vec<u8> {
-    let mut finder = MatchFinder::new(data, WINDOW_SIZE.min(data.len().max(1)), MATCH_FINDER_DEPTH);
+    let mut finder =
+        BinaryTreeFinder::new(data, WINDOW_SIZE.min(data.len().max(1)), MATCH_FINDER_DEPTH);
     let mut parser = OptimalParser::new(
         data,
         |position, matches| finder.find(position, matches),

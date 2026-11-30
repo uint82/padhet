@@ -1,8 +1,7 @@
-//! LZ77 hash-chain match finder.
+//! LZ77 match finders.
 //!
-//! Positions must be passed to [`MatchFinder::find`] or [`MatchFinder::skip`]
-//! exactly once, in increasing order. The finder keeps a chain of earlier
-//! positions with the same four byte hash and walks it closest first.
+//! Positions must be passed exactly once, in increasing order. Fast mode
+//! uses a hash chain; balanced mode uses a binary tree.
 
 pub(crate) const MIN_MATCH_LEN: u32 = 4;
 pub(crate) const MAX_MATCH_LEN: u32 = 273;
@@ -12,6 +11,10 @@ const HASH_MULTIPLIER: u32 = 0x9E37_79B1;
 const MIN_HASH_BITS: u32 = 10;
 const MAX_HASH_BITS: u32 = 24;
 const NIL: u32 = u32::MAX;
+
+mod binary_tree;
+
+pub(crate) use binary_tree::BinaryTreeFinder;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct Match {
