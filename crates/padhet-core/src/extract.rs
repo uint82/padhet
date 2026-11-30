@@ -16,7 +16,7 @@ mod plan;
 #[cfg(test)]
 mod tests;
 
-pub use error::PlanError;
+pub use error::{ExtractError, PlanError};
 
 use std::path::{Path, PathBuf};
 
